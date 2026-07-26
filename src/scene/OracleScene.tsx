@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import type { OracleCard } from '../data/cards'
 import { CardFan } from './CardFan'
 import { NightBackdrop } from './NightBackdrop'
+import { SceneReadySignal } from './SceneReadySignal'
 import { SceneViewControls, type SceneViewSide } from './SceneViewControls'
 import { FRONT_TV_Z, OPPOSITE_TV_Z, WebcamTv } from './WebcamTv'
 import type { Phase } from './types'
@@ -29,6 +30,10 @@ type OracleSceneProps = {
   oppositeMirror?: boolean
   /** Speech bubble on the TV facing this viewer. */
   speechBubble?: string | null
+  /** Fired once sky assets + a few painted frames are ready. */
+  onReady?: () => void
+  /** Fired once cards finish animating back into the fan. */
+  onReshuffleComplete?: () => void
 }
 
 export function OracleScene({
@@ -46,6 +51,8 @@ export function OracleScene({
   oppositeVideo = null,
   oppositeMirror = true,
   speechBubble = null,
+  onReady,
+  onReshuffleComplete,
 }: OracleSceneProps) {
   const cam = viewSide === 'guide' ? ([0, 1.35, -6.2] as const) : ([0, 1.35, 6.2] as const)
 
@@ -60,9 +67,16 @@ export function OracleScene({
       tabIndex={0}
       style={{ outline: 'none' }}
     >
-      <Suspense fallback={null}>
-        <NightBackdrop />
-      </Suspense>
+      {onReady ? (
+        <Suspense fallback={null}>
+          <NightBackdrop />
+          <SceneReadySignal onReady={onReady} />
+        </Suspense>
+      ) : (
+        <Suspense fallback={null}>
+          <NightBackdrop />
+        </Suspense>
+      )}
 
       {/* Tiny ambient only — key light comes from night.json's 4-spot rig */}
       <ambientLight intensity={0.08} color="#c8c0b0" />
@@ -99,6 +113,7 @@ export function OracleScene({
           onSelect={onSelect}
           interactive={interactive}
           faceTowardViewer={viewSide === 'guide'}
+          onReshuffleComplete={onReshuffleComplete}
         />
       </Suspense>
 

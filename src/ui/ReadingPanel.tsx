@@ -18,6 +18,7 @@ import {
 type ReadingPanelProps = {
   card: OracleCard
   onDrawAgain: () => void
+  onRandomCard?: () => void
   /** Guide guests can read/listen but cannot draw a new hand. */
   readOnly?: boolean
 }
@@ -56,7 +57,12 @@ function pickDefaultVoiceUri(
   return (english ?? voices[0])?.voiceURI ?? ''
 }
 
-export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPanelProps) {
+export function ReadingPanel({
+  card,
+  onDrawAgain,
+  onRandomCard,
+  readOnly = false,
+}: ReadingPanelProps) {
   const voices = useBrowserVoices()
   const ttsAvailable = voices.length > 0
   const voiceSelectId = useId()
@@ -161,6 +167,13 @@ export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPan
     onDrawAgain()
   }
 
+  const handleRandomCard = () => {
+    stopSpeaking()
+    setTtsStatus('idle')
+    setActiveIndex(null)
+    onRandomCard?.()
+  }
+
   return (
     <aside className="reading-panel" aria-live="polite">
       <h2 className={activeIndex === 0 ? 'tts-active' : undefined}>{card.name}</h2>
@@ -181,9 +194,16 @@ export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPan
       </p>
       <div className="reading-actions">
         {!readOnly ? (
-          <button type="button" className="draw-again" onClick={handleDrawAgain}>
-            Draw again
-          </button>
+          <>
+            <button type="button" className="draw-again" onClick={handleDrawAgain}>
+              Draw again
+            </button>
+            {onRandomCard ? (
+              <button type="button" className="random-card-action" onClick={handleRandomCard}>
+                Random
+              </button>
+            ) : null}
+          </>
         ) : null}
         {ttsAvailable && (
           <>

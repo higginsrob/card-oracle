@@ -9,6 +9,8 @@ import type { Phase } from './types'
 
 export type { Phase }
 
+const REVEAL_SPEED = 1.4
+
 type CardFanProps = {
   deck: OracleCard[]
   phase: Phase
@@ -25,6 +27,8 @@ type CardFanProps = {
    * points at this viewer instead of the chooser.
    */
   faceTowardViewer?: boolean
+  /** Fired once the reverse-reveal (reshuffle) animation finishes. */
+  onReshuffleComplete?: () => void
 }
 
 export function CardFan({
@@ -37,22 +41,38 @@ export function CardFan({
   onSelect,
   interactive = true,
   faceTowardViewer = false,
+  onReshuffleComplete,
 }: CardFanProps) {
   const backMap = useMemo(() => createCardBackTexture(), [])
+
+  useEffect(() => {
+    return () => {
+      backMap.dispose()
+      const image = backMap.image
+      if (image instanceof HTMLCanvasElement) {
+        image.width = 0
+        image.height = 0
+      }
+    }
+  }, [backMap])
+
   const scroll = useRef(focusIndex)
   const targetScroll = useRef(focusIndex)
   const phaseRef = useRef<Phase>(phase)
   const selectedIndexRef = useRef(selectedIndex)
   const focusIndexRef = useRef(focusIndex)
   const onFocusIndexChangeRef = useRef(onFocusIndexChange)
+  const onReshuffleCompleteRef = useRef(onReshuffleComplete)
   const interactiveRef = useRef(interactive)
   const faceTowardViewerRef = useRef(faceTowardViewer)
   const revealRef = useRef(0)
+  const reshuffleDoneRef = useRef(false)
 
   phaseRef.current = phase
   selectedIndexRef.current = selectedIndex
   focusIndexRef.current = focusIndex
   onFocusIndexChangeRef.current = onFocusIndexChange
+  onReshuffleCompleteRef.current = onReshuffleComplete
   interactiveRef.current = interactive
   faceTowardViewerRef.current = faceTowardViewer
 
@@ -63,7 +83,9 @@ export function CardFan({
     const idx = clampScroll(focusIndex)
     scroll.current = idx
     targetScroll.current = idx
-    revealRef.current = 0
+    if (phaseRef.current === 'fan') {
+      revealRef.current = 0
+    }
   }, [deck])
 
   // External focus (hover / keyboard): ease toward the new index.
@@ -74,16 +96,32 @@ export function CardFan({
   useEffect(() => {
     if (phase === 'reveal') {
       revealRef.current = 0
+      reshuffleDoneRef.current = false
       playFlip()
-    } else {
-      revealRef.current = 0
+      return
+    }
+    if (phase === 'reshuffle') {
+      // Reverse from the current reveal pose (or fully open if already settled).
+      if (revealRef.current < 0.2) revealRef.current = 1
+      reshuffleDoneRef.current = false
+      playFlip()
     }
   }, [phase, selectedIndex, selectedId])
 
   useFrame((_, dt) => {
     scroll.current += (targetScroll.current - scroll.current) * Math.min(1, dt * 12)
-    if (phaseRef.current === 'reveal') {
-      revealRef.current = Math.min(1, revealRef.current + dt * 1.4)
+    const current = phaseRef.current
+    if (current === 'reveal') {
+      revealRef.current = Math.min(1, revealRef.current + dt * REVEAL_SPEED)
+      return
+    }
+    if (current === 'reshuffle') {
+      revealRef.current = Math.max(0, revealRef.current - dt * REVEAL_SPEED)
+      if (revealRef.current <= 0.001 && !reshuffleDoneRef.current) {
+        reshuffleDoneRef.current = true
+        revealRef.current = 0
+        onReshuffleCompleteRef.current?.()
+      }
     }
   })
 

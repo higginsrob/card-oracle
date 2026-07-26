@@ -1,1 +1,1 @@
-export type Phase = 'fan' | 'reveal'
+export type Phase = 'fan' | 'reveal' | 'reshuffle'

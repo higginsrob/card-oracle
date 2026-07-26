@@ -1,4 +1,4 @@
-import { useMemo, useRef, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { OracleCard } from '../data/cards'
@@ -86,6 +86,16 @@ export function CardMesh({
     ]
   }, [faceMap, backMap])
 
+  // Materials are recreated when the face changes; dispose the previous set.
+  // Do not dispose shared face/back textures — those are owned by the cache / CardFan.
+  useEffect(() => {
+    return () => {
+      for (const mat of materials) {
+        mat.dispose()
+      }
+    }
+  }, [materials])
+
   const tmpPos = useMemo(() => new THREE.Vector3(), [])
   const tmpRot = useMemo(() => new THREE.Euler(), [])
 
@@ -100,7 +110,7 @@ export function CardMesh({
       for (let i = 0; i < 4; i++) materials[i]!.color.set(hex)
     }
 
-    if (phase === 'reveal') {
+    if (phase === 'reveal' || phase === 'reshuffle') {
       const p = revealRef.current
       if (selected) {
         const towardGuide = faceTowardViewerRef.current

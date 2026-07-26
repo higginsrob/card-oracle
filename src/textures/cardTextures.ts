@@ -1,8 +1,14 @@
 import * as THREE from 'three'
 import type { OracleCard } from '../data/cards'
 
-const FACE_W = 256
-const FACE_H = 384
+const isCoarseMobile =
+  typeof navigator !== 'undefined' &&
+  (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ||
+    (typeof window !== 'undefined' && window.innerWidth < 700))
+
+/** Smaller faces on phones — big win for GPU + canvas memory. */
+const FACE_W = isCoarseMobile ? 192 : 256
+const FACE_H = isCoarseMobile ? 288 : 384
 
 function hashString(input: string): number {
   let h = 2166136261
@@ -90,14 +96,43 @@ const faceCache = new Map<string, THREE.CanvasTexture>()
 function finishTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  texture.generateMipmaps = true
-  texture.minFilter = THREE.LinearMipmapLinearFilter
+  // Skip mipmaps — cards are small on screen; mip chains balloon GPU memory.
+  texture.generateMipmaps = false
+  texture.minFilter = THREE.LinearFilter
   texture.magFilter = THREE.LinearFilter
+  texture.anisotropy = 1
   texture.wrapS = THREE.ClampToEdgeWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping
   texture.needsUpdate = true
   return texture
+}
+
+function disposeFaceTexture(texture: THREE.CanvasTexture) {
+  const image = texture.image
+  texture.dispose()
+  // Drop the canvas pixel buffer so GC can reclaim CPU memory on mobile.
+  if (image instanceof HTMLCanvasElement) {
+    image.width = 0
+    image.height = 0
+  }
+}
+
+/** Release every cached face (call after the card scene unmounts / deck switches). */
+export function clearCardFaceCache(): void {
+  for (const texture of faceCache.values()) {
+    disposeFaceTexture(texture)
+  }
+  faceCache.clear()
+}
+
+/** Keep only faces still in the current hand; dispose the rest. */
+export function pruneCardFaceCache(keepIds: Iterable<string>): void {
+  const keep = new Set(keepIds)
+  for (const [id, texture] of faceCache) {
+    if (keep.has(id)) continue
+    disposeFaceTexture(texture)
+    faceCache.delete(id)
+  }
 }
 
 export function createCardFaceTexture(card: OracleCard): THREE.CanvasTexture {
@@ -162,14 +197,15 @@ export function createCardFaceTexture(card: OracleCard): THREE.CanvasTexture {
   ctx.restore()
 
   // Speckle grain
-  for (let i = 0; i < 180; i++) {
+  const speckles = isCoarseMobile ? 80 : 180
+  for (let i = 0; i < speckles; i++) {
     ctx.fillStyle = `rgba(42, 33, 24, ${0.04 + rng() * 0.08})`
     ctx.fillRect(rng() * FACE_W, rng() * FACE_H, 1.5, 1.5)
   }
 
   // Title band
   ctx.fillStyle = 'rgba(42, 33, 24, 0.72)'
-  ctx.font = '600 18px Georgia, serif'
+  ctx.font = isCoarseMobile ? '600 15px Georgia, serif' : '600 18px Georgia, serif'
   ctx.textAlign = 'center'
   const words = card.name.split(' ')
   const line1 = words.slice(0, Math.ceil(words.length / 2)).join(' ')

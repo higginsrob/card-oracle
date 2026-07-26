@@ -25,6 +25,7 @@ import { MicControl } from './ui/MicControl'
 import { ReadingPanel } from './ui/ReadingPanel'
 import { RandomCardButton } from './ui/RandomCardButton'
 import { RoomInvite } from './ui/RoomInvite'
+import { SceneLoading } from './ui/SceneLoading'
 import { SpeechConfirm } from './ui/SpeechConfirm'
 import { playTap, unlockAudio } from './audio/sounds'
 import { stopSpeaking } from './audio/speech'
@@ -34,6 +35,10 @@ import {
   startListening,
   stopListening,
 } from './audio/stt'
+import {
+  clearCardFaceCache,
+  pruneCardFaceCache,
+} from './textures/cardTextures'
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -89,6 +94,10 @@ export default function App() {
   const [speechConfirmOpen, setSpeechConfirmOpen] = useState(false)
   const [speechConfirmText, setSpeechConfirmText] = useState('')
   const [tvSpeech, setTvSpeech] = useState<TvSpeechBubble | null>(null)
+  const [sceneReady, setSceneReady] = useState(false)
+  /** Keep the WebGL canvas alive across pack switches so night.json isn't re-parsed. */
+  const [canvasBooted, setCanvasBooted] = useState(false)
+  const nightReadyRef = useRef(false)
   const webcam = useWebcam()
   const rtc = useRtcRoom()
   const micAvailable = isSpeechRecognitionAvailable()
@@ -120,6 +129,12 @@ export default function App() {
     const ac = new AbortController()
     setDeckStatus('loading')
     setDeckError(null)
+    setSceneReady(false)
+    setHand([])
+    setSelected(null)
+    setSelectedIndex(null)
+    setShowReading(false)
+    setPhase('fan')
 
     void (async () => {
       try {
@@ -150,12 +165,25 @@ export default function App() {
         setCardDeck(null)
         setDeckSourceUrl(null)
         setHand([])
+        setSceneReady(false)
         document.title = APP_NAME
       }
     })()
 
     return () => ac.abort()
   }, [deckReloadKey])
+
+  // After the previous hand unmounts, free cached face canvases/GPU textures.
+  useEffect(() => {
+    if (deckStatus !== 'loading') return
+    clearCardFaceCache()
+  }, [deckStatus])
+
+  // Drop faces that are no longer in the fan (draw-again / random / new deal).
+  useEffect(() => {
+    if (deckStatus === 'loading') return
+    pruneCardFaceCache(hand.map((card) => card.id))
+  }, [hand, deckStatus])
 
   // Host → peers: mirror the shared table over the data channel.
   useEffect(() => {
@@ -213,9 +241,9 @@ export default function App() {
     : Boolean(cardDeck?.rules.showReading)
 
   const hint = useMemo(() => {
-    if (deckStatus === 'loading') return 'Loading deck…'
+    if (deckStatus === 'loading' || !sceneReady) return ''
     if (deckStatus === 'error') return ''
-    if (phase === 'reveal') return ''
+    if (phase === 'reveal' || phase === 'reshuffle') return ''
     if (isGuide) {
       if (!rtc.remoteGame) return 'Guide view · waiting for the host’s table…'
       return 'Guide view · drag sky to look · host chooses'
@@ -224,7 +252,40 @@ export default function App() {
       return 'Player · hover or ← → to choose · click or Enter to reveal'
     }
     return 'Hover or ← → to choose · click or Enter to reveal · drag sky to look'
-  }, [deckStatus, phase, isGuide, isGuest, canPlay, rtc.remoteGame])
+  }, [deckStatus, sceneReady, phase, isGuide, isGuest, canPlay, rtc.remoteGame])
+
+  const onSceneReady = useCallback(() => {
+    nightReadyRef.current = true
+    setCanvasBooted(true)
+    setSceneReady(true)
+  }, [])
+
+  // Pack switches keep the canvas mounted (night already loaded) — clear the
+  // overlay once the new hand's textures have had a couple frames to upload.
+  useEffect(() => {
+    if (deckStatus !== 'ready' || sceneReady) return
+    if (!nightReadyRef.current) return
+    let frames = 0
+    let raf = 0
+    const tick = () => {
+      frames += 1
+      if (frames >= 12) {
+        setSceneReady(true)
+        return
+      }
+      raf = window.requestAnimationFrame(tick)
+    }
+    raf = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(raf)
+  }, [deckStatus, hand, sceneReady])
+
+  const showSceneLoading =
+    deckStatus === 'loading' ||
+    (deckStatus !== 'error' && (deckStatus === 'ready' || isGuest) && !sceneReady)
+
+  const showCanvas =
+    deckStatus !== 'error' &&
+    (deckStatus === 'ready' || isGuest || (canvasBooted && deckStatus === 'loading'))
 
   useEffect(() => {
     if (phase !== 'reveal' || !selected) {
@@ -239,7 +300,7 @@ export default function App() {
     return () => window.clearTimeout(id)
   }, [phase, selected, readingEnabled])
 
-  const showReadingPanel = showReading && selected && readingEnabled
+  const showReadingPanel = showReading && selected && readingEnabled && phase === 'reveal'
 
   const showRevealDrawAgain =
     phase === 'reveal' &&
@@ -255,24 +316,42 @@ export default function App() {
     setPhase('reveal')
   }, [])
 
-  const applyDrawAgain = useCallback(() => {
+  const applyDealNewHand = useCallback(() => {
     const deck = cardDeckRef.current
     if (!deck) return
-    unlockAudio()
-    playTap()
-    stopSpeaking()
-    setShowReading(false)
     setSelected(null)
     setSelectedIndex(null)
+    setShowReading(false)
     const next = dealHand(deck.handSize, deck.cards)
     setHand(next)
     setFocusIndex(Math.floor(next.length / 2))
     setPhase('fan')
   }, [])
 
+  const applyDrawAgain = useCallback(() => {
+    unlockAudio()
+    playTap()
+    stopSpeaking()
+    setShowReading(false)
+    if (phaseRef.current === 'reshuffle') return
+    if (phaseRef.current === 'reveal') {
+      // Reverse the reveal, then deal once the cards settle back into the fan.
+      setPhase('reshuffle')
+      return
+    }
+    applyDealNewHand()
+  }, [applyDealNewHand])
+
+  const onReshuffleComplete = useCallback(() => {
+    if (!isLocalAuthorityRef.current) return
+    if (phaseRef.current !== 'reshuffle') return
+    applyDealNewHand()
+  }, [applyDealNewHand])
+
   const applyRandomCard = useCallback(() => {
     const deck = cardDeckRef.current
     if (!deck) return
+    if (phaseRef.current === 'reshuffle') return
     unlockAudio()
     playTap()
     stopSpeaking()
@@ -687,7 +766,7 @@ export default function App() {
           onSelectCustomUrl={onSelectCustomPackUrl}
         />
       ) : null}
-      {canPlay ? <RandomCardButton onClick={onRandomCard} /> : null}
+      {canPlay && phase === 'fan' ? <RandomCardButton onClick={onRandomCard} /> : null}
       {isGuide ? (
         <p className="guide-badge" aria-live="polite">
           Guide view
@@ -742,8 +821,9 @@ export default function App() {
         onSend={onSendSpeech}
       />
       <div className="grain-overlay" aria-hidden />
+      <SceneLoading visible={showSceneLoading} />
       <div className="canvas-wrap">
-        {deckStatus === 'ready' || isGuest ? (
+        {showCanvas ? (
           <OracleScene
             deck={hand}
             phase={phase}
@@ -753,25 +833,46 @@ export default function App() {
             onFocusIndexChange={onFocusIndexChange}
             onSelect={onSelect}
             viewSide={isGuide ? 'guide' : 'chooser'}
-            interactive={canPlay}
+            interactive={canPlay && phase === 'fan'}
             frontVideo={frontVideo}
             frontMirror={frontMirror}
             oppositeVideo={oppositeVideo}
             oppositeMirror={oppositeMirror}
             speechBubble={facingSpeechBubble}
+            onReady={onSceneReady}
+            onReshuffleComplete={onReshuffleComplete}
           />
         ) : null}
       </div>
-      <p className={`hint${phase === 'reveal' || deckStatus === 'error' ? ' hidden' : ''}`}>
+      <p
+        className={`hint${
+          phase === 'reveal' ||
+          phase === 'reshuffle' ||
+          deckStatus === 'error' ||
+          showSceneLoading
+            ? ' hidden'
+            : ''
+        }`}
+      >
         {hint}
       </p>
       {showReadingPanel && selected ? (
-        <ReadingPanel card={selected} onDrawAgain={onDrawAgain} readOnly={isGuide} />
+        <ReadingPanel
+          card={selected}
+          onDrawAgain={onDrawAgain}
+          onRandomCard={canPlay ? onRandomCard : undefined}
+          readOnly={isGuide}
+        />
       ) : null}
       {showRevealDrawAgain ? (
-        <button type="button" className="draw-again reveal-draw-again" onClick={onDrawAgain}>
-          Draw again
-        </button>
+        <div className="reveal-actions">
+          <button type="button" className="draw-again" onClick={onDrawAgain}>
+            Draw again
+          </button>
+          <button type="button" className="random-card-action" onClick={onRandomCard}>
+            Random
+          </button>
+        </div>
       ) : null}
     </div>
   )
