@@ -20,7 +20,8 @@ type CardMeshProps = {
   selectedIndexRef: MutableRefObject<number | null>
   revealRef: MutableRefObject<number>
   deckLen: number
-  onPointerDown: (e: ThreeEvent<PointerEvent>, index: number) => void
+  onPointerDown: (e: ThreeEvent<PointerEvent>) => void
+  onPointerOver: (e: ThreeEvent<PointerEvent>, index: number) => void
   onClick: (e: ThreeEvent<MouseEvent>, card: OracleCard, index: number) => void
 }
 
@@ -44,6 +45,7 @@ export function CardMesh({
   revealRef,
   deckLen,
   onPointerDown,
+  onPointerOver,
   onClick,
 }: CardMeshProps) {
   const group = useRef<THREE.Group>(null)
@@ -101,7 +103,7 @@ export function CardMesh({
       if (selected) {
         g.position.set(
           tmpPos.x * (1 - p),
-          tmpPos.y * (1 - p) + 0.35 * p,
+          tmpPos.y * (1 - p) + 0.72 * p,
           tmpPos.z * (1 - p) + 1.55 * p,
         )
         g.rotation.set(
@@ -152,7 +154,8 @@ export function CardMesh({
   return (
     <group
       ref={group}
-      onPointerDown={(e) => onPointerDown(e, index)}
+      onPointerDown={(e) => onPointerDown(e)}
+      onPointerOver={(e) => onPointerOver(e, index)}
       onClick={(e) => onClick(e, card, index)}
     >
       <mesh material={materials} castShadow receiveShadow>

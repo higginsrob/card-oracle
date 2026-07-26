@@ -507,3 +507,16 @@ export function dealHand(
 ): OracleCard[] {
   return shuffleDeck(source, rng).slice(0, Math.min(size, source.length))
 }
+
+/** Pick any card from the full deck, ignoring the current hand shuffle. */
+export function pickRandomCard(
+  source: OracleCard[] = ORACLE_CARDS,
+  rng = Math.random,
+  excludeId?: string,
+): OracleCard {
+  const pool =
+    excludeId && source.length > 1
+      ? source.filter((card) => card.id !== excludeId)
+      : source
+  return pool[Math.floor(rng() * pool.length)]!
+}
