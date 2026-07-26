@@ -23,7 +23,7 @@ function statusLabel(status: RtcStatus, role: RtcRole): string {
     case 'joining':
       return 'Joining…'
     case 'connected':
-      return role === 'host' ? 'Guest connected' : 'Connected to host'
+      return role === 'host' ? 'Guide connected' : 'Connected as guide'
     case 'error':
       return 'Connection issue'
     default:
@@ -161,7 +161,9 @@ export function RoomInvite({
           )}
           <p className="room-status">{statusLabel(status, role)}</p>
           {role === 'host' ? (
-            <p className="room-invite-hint">Scan or open the link on the same network.</p>
+            <p className="room-invite-hint">Guests join as guides — they watch from behind the cards.</p>
+          ) : role === 'guest' ? (
+            <p className="room-invite-hint">You’re a guide — host chooses the cards.</p>
           ) : null}
         </div>
       ) : null}

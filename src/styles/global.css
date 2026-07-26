@@ -67,6 +67,26 @@ body {
   white-space: nowrap;
 }
 
+.guide-badge {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 12;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sepia-paper);
+  background: rgba(12, 12, 14, 0.55);
+  border: 1px solid rgba(212, 146, 74, 0.45);
+  border-radius: 2px;
+  pointer-events: none;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
 .random-card-btn {
   position: absolute;
   top: max(1rem, env(safe-area-inset-top));

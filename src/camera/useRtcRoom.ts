@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Peer, type MediaConnection } from 'peerjs'
+import { Peer, type DataConnection, type MediaConnection } from 'peerjs'
+import type { OracleCard } from '../data/cards'
+import type { Phase } from '../scene/types'
 
 export type RtcRole = 'idle' | 'host' | 'guest'
 export type RtcStatus =
@@ -10,15 +12,35 @@ export type RtcStatus =
   | 'connected'
   | 'error'
 
+/** Host → guest snapshot of the chooser’s table. */
+export type GameSnapshot = {
+  v: 1
+  hand: OracleCard[]
+  phase: Phase
+  selectedIndex: number | null
+  selectedId: string | null
+  focusIndex: number
+}
+
+type WireMessage =
+  | { type: 'game'; snapshot: GameSnapshot }
+  | { type: 'ping' }
+
 export type RtcRoomState = {
   role: RtcRole
   status: RtcStatus
   code: string | null
   remoteVideo: HTMLVideoElement | null
   error: string | null
+  /** True while this client is a connected guest (view-only guide). */
+  isGuide: boolean
+  /** Latest game snapshot received from the host (guest only). */
+  remoteGame: GameSnapshot | null
   host: (localStream: MediaStream) => Promise<void>
   join: (code: string, localStream: MediaStream) => Promise<void>
   leave: () => void
+  /** Host: push current table state to the guest. */
+  sendGameState: (snapshot: GameSnapshot) => void
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -48,8 +70,8 @@ function createRemoteVideo(stream: MediaStream): HTMLVideoElement {
 }
 
 /**
- * PeerJS room: host claims a short code as peer id; guest calls that id
- * with their camera stream. Both sides get the remote MediaStream as a video.
+ * PeerJS room: media for the TVs + a reliable data channel so the host’s
+ * card table mirrors to guide guests (view-only, opposite camera).
  */
 export function useRtcRoom(): RtcRoomState {
   const [role, setRole] = useState<RtcRole>('idle')
@@ -57,13 +79,18 @@ export function useRtcRoom(): RtcRoomState {
   const [code, setCode] = useState<string | null>(null)
   const [remoteVideo, setRemoteVideo] = useState<HTMLVideoElement | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [remoteGame, setRemoteGame] = useState<GameSnapshot | null>(null)
 
   const peerRef = useRef<Peer | null>(null)
   const callRef = useRef<MediaConnection | null>(null)
+  const dataRef = useRef<DataConnection | null>(null)
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
   const sessionRef = useRef(0)
   const joinTimerRef = useRef<number | null>(null)
+  const latestGameRef = useRef<GameSnapshot | null>(null)
+  const roleRef = useRef<RtcRole>('idle')
+  roleRef.current = role
 
   const clearJoinTimer = useCallback(() => {
     if (joinTimerRef.current != null) {
@@ -81,6 +108,20 @@ export function useRtcRoom(): RtcRoomState {
     setRemoteVideo(null)
   }, [])
 
+  const closeData = useCallback(() => {
+    const conn = dataRef.current
+    if (conn) {
+      conn.close()
+      dataRef.current = null
+    }
+    setRemoteGame(null)
+  }, [])
+
+  const markConnected = useCallback(() => {
+    setStatus('connected')
+    setError(null)
+  }, [])
+
   const leave = useCallback(() => {
     sessionRef.current += 1
     clearJoinTimer()
@@ -89,18 +130,20 @@ export function useRtcRoom(): RtcRoomState {
       call.close()
       callRef.current = null
     }
+    closeData()
     const peer = peerRef.current
     if (peer) {
       peer.destroy()
       peerRef.current = null
     }
     localStreamRef.current = null
+    latestGameRef.current = null
     clearRemote()
     setRole('idle')
     setStatus('idle')
     setCode(null)
     setError(null)
-  }, [clearJoinTimer, clearRemote])
+  }, [clearJoinTimer, clearRemote, closeData])
 
   const attachRemoteStream = useCallback(
     (stream: MediaStream) => {
@@ -109,10 +152,48 @@ export function useRtcRoom(): RtcRoomState {
       const el = createRemoteVideo(stream)
       remoteVideoRef.current = el
       setRemoteVideo(el)
-      setStatus('connected')
-      setError(null)
+      markConnected()
     },
-    [clearJoinTimer, clearRemote],
+    [clearJoinTimer, clearRemote, markConnected],
+  )
+
+  const wireData = useCallback(
+    (conn: DataConnection, session: number) => {
+      if (dataRef.current && dataRef.current !== conn) {
+        dataRef.current.close()
+      }
+      dataRef.current = conn
+
+      conn.on('open', () => {
+        if (session !== sessionRef.current) return
+        // Host pushes current table as soon as the guide links in.
+        if (roleRef.current === 'host' && latestGameRef.current) {
+          conn.send({ type: 'game', snapshot: latestGameRef.current } satisfies WireMessage)
+        }
+        if (remoteVideoRef.current) markConnected()
+      })
+
+      conn.on('data', (raw) => {
+        if (session !== sessionRef.current) return
+        if (!raw || typeof raw !== 'object') return
+        const msg = raw as WireMessage
+        if (msg.type === 'game' && msg.snapshot?.v === 1) {
+          setRemoteGame(msg.snapshot)
+        }
+      })
+
+      conn.on('close', () => {
+        if (session !== sessionRef.current) return
+        if (dataRef.current === conn) dataRef.current = null
+        setRemoteGame(null)
+      })
+
+      conn.on('error', (err) => {
+        if (session !== sessionRef.current) return
+        setError(err.message || 'Data channel error.')
+      })
+    },
+    [markConnected],
   )
 
   const wireCall = useCallback(
@@ -172,6 +253,14 @@ export function useRtcRoom(): RtcRoomState {
           resolve(id)
         })
 
+        peer.on('connection', (conn) => {
+          if (session !== sessionRef.current) {
+            conn.close()
+            return
+          }
+          wireData(conn, session)
+        })
+
         peer.on('call', (incoming) => {
           if (session !== sessionRef.current) {
             incoming.close()
@@ -208,7 +297,7 @@ export function useRtcRoom(): RtcRoomState {
           if (!peer.destroyed) peer.reconnect()
         })
       }),
-    [wireCall],
+    [wireCall, wireData],
   )
 
   const host = useCallback(
@@ -264,6 +353,10 @@ export function useRtcRoom(): RtcRoomState {
               peer.destroy()
               return
             }
+
+            const conn = peer.connect(roomCode, { reliable: true })
+            wireData(conn, session)
+
             const call = peer.call(roomCode, localStream)
             if (!call) {
               if (!settled) {
@@ -308,12 +401,33 @@ export function useRtcRoom(): RtcRoomState {
         setError(err instanceof Error ? err.message : 'Could not join room.')
       }
     },
-    [clearJoinTimer, leave, wireCall],
+    [clearJoinTimer, leave, wireCall, wireData],
   )
+
+  const sendGameState = useCallback((snapshot: GameSnapshot) => {
+    latestGameRef.current = snapshot
+    const conn = dataRef.current
+    if (!conn || !conn.open) return
+    conn.send({ type: 'game', snapshot } satisfies WireMessage)
+  }, [])
 
   useEffect(() => () => leave(), [leave])
 
-  return { role, status, code, remoteVideo, error, host, join, leave }
+  const isGuide = role === 'guest'
+
+  return {
+    role,
+    status,
+    code,
+    remoteVideo,
+    error,
+    isGuide,
+    remoteGame,
+    host,
+    join,
+    leave,
+    sendGameState,
+  }
 }
 
 export function readJoinCodeFromUrl(): string | null {

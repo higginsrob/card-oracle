@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -12,24 +12,50 @@ type WebcamTvProps = {
   mirror?: boolean
 }
 
-/** 16:9 screen size in world units */
-const SCREEN_W = 6.4
-const SCREEN_H = SCREEN_W * (9 / 16)
+/** Longer edge of the panel in world units (width if landscape, height if portrait). */
+const LONG_EDGE = 14
+const DEFAULT_ASPECT = 16 / 9
 
 /** Very narrow black-metal bezel around the panel */
-const BEVEL = 0.055
-const BODY_DEPTH = 0.09
-const SCREEN_RECESS = 0.014
+const BEVEL = 0.08
+const BODY_DEPTH = 0.12
+const SCREEN_RECESS = 0.016
 
 const METAL = '#0c0c0e'
 const METAL_EDGE = '#1c1c20'
 
-export const FRONT_TV_Z = -5.2
-export const OPPOSITE_TV_Z = 4.8
+/**
+ * Distant “wall” TVs — well outside the card-orbit bubble so zoom/rotate
+ * around the hand never clips through or reveals their backs.
+ */
+export const FRONT_TV_Z = -36
+export const OPPOSITE_TV_Z = 36
+
+function screenSizeForAspect(aspect: number): { w: number; h: number } {
+  const a = aspect > 0 ? aspect : DEFAULT_ASPECT
+  if (a >= 1) {
+    return { w: LONG_EDGE, h: LONG_EDGE / a }
+  }
+  return { w: LONG_EDGE * a, h: LONG_EDGE }
+}
+
+function readVideoAspect(video: HTMLVideoElement): number | null {
+  if (video.videoWidth > 0 && video.videoHeight > 0) {
+    return video.videoWidth / video.videoHeight
+  }
+  const track = video.srcObject
+  if (track instanceof MediaStream) {
+    const settings = track.getVideoTracks()[0]?.getSettings()
+    if (settings?.width && settings?.height) {
+      return settings.width / settings.height
+    }
+  }
+  return null
+}
 
 /**
  * Flat-screen TV: narrow black-metal bevel + chassis,
- * live VideoTexture on the panel.
+ * live VideoTexture sized to the stream's aspect (portrait or landscape).
  */
 export function WebcamTv({
   video,
@@ -37,6 +63,26 @@ export function WebcamTv({
   rotation = [0.015, 0, 0],
   mirror = true,
 }: WebcamTvProps) {
+  const [aspect, setAspect] = useState(() => readVideoAspect(video) ?? DEFAULT_ASPECT)
+
+  useEffect(() => {
+    const sync = () => {
+      const next = readVideoAspect(video)
+      if (next != null) setAspect(next)
+    }
+    sync()
+    video.addEventListener('loadedmetadata', sync)
+    video.addEventListener('loadeddata', sync)
+    video.addEventListener('resize', sync)
+    return () => {
+      video.removeEventListener('loadedmetadata', sync)
+      video.removeEventListener('loadeddata', sync)
+      video.removeEventListener('resize', sync)
+    }
+  }, [video])
+
+  const { w: screenW, h: screenH } = useMemo(() => screenSizeForAspect(aspect), [aspect])
+
   const texture = useMemo(() => {
     const t = new THREE.VideoTexture(video)
     t.colorSpace = THREE.SRGBColorSpace
@@ -63,8 +109,8 @@ export function WebcamTv({
     }
   })
 
-  const outerW = SCREEN_W + BEVEL * 2
-  const outerH = SCREEN_H + BEVEL * 2
+  const outerW = screenW + BEVEL * 2
+  const outerH = screenH + BEVEL * 2
 
   const metalMat = useMemo(
     () =>
@@ -108,12 +154,11 @@ export function WebcamTv({
   const standNeck = 0.2
   const standFoot = 0.032
   const footY = -outerH * 0.5 - standNeck - standFoot * 0.5
-  // Rest the foot on the ground (y ≈ 0); caller x/z used, y overridden
   const groupY = -footY + 0.018
+  const footWidth = Math.max(0.35, Math.min(0.7, outerW * 0.22))
 
   return (
     <group position={[position[0], groupY, position[2]]} rotation={rotation}>
-      {/* Chassis / back of the set */}
       <mesh
         position={[0, 0, -BODY_DEPTH * 0.5 - 0.004]}
         castShadow
@@ -123,29 +168,24 @@ export function WebcamTv({
         <boxGeometry args={[outerW * 0.985, outerH * 0.985, BODY_DEPTH]} />
       </mesh>
 
-      {/* Front bezel — screen sits on top so only a narrow metal rim shows */}
       <mesh position={[0, 0, 0]} castShadow receiveShadow material={edgeMat}>
         <boxGeometry args={[outerW, outerH, 0.016]} />
       </mesh>
 
-      {/* Hairline face edge */}
       <mesh position={[0, 0, 0.009]} material={metalMat}>
         <boxGeometry args={[outerW + 0.004, outerH + 0.004, 0.003]} />
       </mesh>
 
-      {/* Screen recessed just ahead of the bezel */}
       <mesh position={[0, 0, SCREEN_RECESS]} material={screenMat}>
-        <planeGeometry args={[SCREEN_W, SCREEN_H]} />
+        <planeGeometry args={[screenW, screenH]} />
       </mesh>
 
-      {/* Thin stand neck */}
       <mesh position={[0, -outerH * 0.5 - standNeck * 0.5, -0.02]} material={metalMat}>
         <boxGeometry args={[0.07, standNeck, 0.035]} />
       </mesh>
 
-      {/* Foot */}
       <mesh position={[0, footY, -0.01]} material={edgeMat}>
-        <boxGeometry args={[0.52, standFoot, 0.2]} />
+        <boxGeometry args={[footWidth, standFoot, 0.2]} />
       </mesh>
     </group>
   )

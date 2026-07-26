@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { APP_NAME } from './config'
-import { readJoinCodeFromUrl, useRtcRoom } from './camera/useRtcRoom'
+import {
+  readJoinCodeFromUrl,
+  useRtcRoom,
+  type GameSnapshot,
+} from './camera/useRtcRoom'
 import { useWebcam } from './camera/useWebcam'
 import { dealHand, HAND_SIZE, pickRandomCard, type OracleCard } from './data/cards'
 import { OracleScene } from './scene/OracleScene'
@@ -34,14 +38,67 @@ export default function App() {
   const webcam = useWebcam()
   const rtc = useRtcRoom()
 
+  const isGuide = rtc.isGuide
+  const canPlay = !isGuide
+
   const phaseRef = useRef(phase)
   const handRef = useRef(hand)
   const focusIndexRef = useRef(focusIndex)
   const onDrawAgainRef = useRef<() => void>(() => {})
+  const canPlayRef = useRef(canPlay)
   const autoJoinAttempted = useRef(false)
   phaseRef.current = phase
   handRef.current = hand
   focusIndexRef.current = focusIndex
+  canPlayRef.current = canPlay
+
+  // Host → guest: mirror the chooser’s table over the data channel.
+  useEffect(() => {
+    if (rtc.role !== 'host') return
+    const snapshot: GameSnapshot = {
+      v: 1,
+      hand,
+      phase,
+      selectedIndex,
+      selectedId: selected?.id ?? null,
+      focusIndex,
+    }
+    rtc.sendGameState(snapshot)
+  }, [rtc.role, rtc.sendGameState, hand, phase, selectedIndex, selected, focusIndex])
+
+  // Guest: apply host snapshots (view-only).
+  useEffect(() => {
+    if (!isGuide) return
+    if (!rtc.remoteGame) {
+      setHand([])
+      setPhase('fan')
+      setSelected(null)
+      setSelectedIndex(null)
+      setFocusIndex(0)
+      return
+    }
+    const snap = rtc.remoteGame
+    setHand(snap.hand)
+    setPhase(snap.phase)
+    setSelectedIndex(snap.selectedIndex)
+    setFocusIndex(snap.focusIndex)
+    const card =
+      snap.selectedIndex != null
+        ? (snap.hand[snap.selectedIndex] ??
+          snap.hand.find((c) => c.id === snap.selectedId) ??
+          null)
+        : null
+    setSelected(card)
+  }, [isGuide, rtc.remoteGame])
+
+  const hint = useMemo(() => {
+    if (phase === 'reveal') return ''
+    if (isGuide) {
+      if (!rtc.remoteGame) return 'Guide view · waiting for the host’s table…'
+      return 'Guide view · you see the backs · drag sky to look · host chooses'
+    }
+    return 'Hover or ← → to choose · click or Enter to reveal · drag sky to look'
+  }, [phase, isGuide, rtc.remoteGame])
 
   useEffect(() => {
     if (phase !== 'reveal' || !selected) {
@@ -53,6 +110,7 @@ export default function App() {
   }, [phase, selected])
 
   const onSelect = useCallback((card: OracleCard, index: number) => {
+    if (!canPlayRef.current) return
     unlockAudio()
     setSelected(card)
     setSelectedIndex(index)
@@ -61,6 +119,7 @@ export default function App() {
   }, [])
 
   const onDrawAgain = useCallback(() => {
+    if (!canPlayRef.current) return
     unlockAudio()
     playTap()
     stopSpeaking()
@@ -76,6 +135,7 @@ export default function App() {
   onDrawAgainRef.current = onDrawAgain
 
   const onRandomCard = useCallback(() => {
+    if (!canPlayRef.current) return
     unlockAudio()
     playTap()
     stopSpeaking()
@@ -104,6 +164,7 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!canPlayRef.current) return
       if (isTypingTarget(e.target)) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
@@ -133,7 +194,6 @@ export default function App() {
       }
 
       if (e.key === 'Enter') {
-        // Let focused controls (Random, etc.) keep their own Enter behavior.
         if (
           e.target instanceof HTMLElement &&
           e.target.closest('button, a, [role="button"]')
@@ -154,11 +214,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [onSelect])
-
-  const hint = useMemo(() => {
-    if (phase === 'reveal') return ''
-    return 'Hover or ← → to choose · click or Enter to reveal · drag sky to look'
-  }, [phase])
 
   const onOpenCamera = useCallback(() => {
     unlockAudio()
@@ -203,6 +258,11 @@ export default function App() {
     rtc.leave()
   }, [rtc.leave])
 
+  const onFocusIndexChange = useCallback((index: number) => {
+    if (!canPlayRef.current) return
+    setFocusIndex(index)
+  }, [])
+
   // Auto-join from ?join=CODE (camera permission required).
   useEffect(() => {
     if (autoJoinAttempted.current) return
@@ -215,7 +275,6 @@ export default function App() {
       const stream = await webcam.start()
       if (cancelled || !stream) return
       await rtc.join(code, stream)
-      // Clean the query param so refresh doesn't loop awkwardly after leave.
       const url = new URL(window.location.href)
       url.searchParams.delete('join')
       window.history.replaceState({}, '', url.pathname + url.search + url.hash)
@@ -228,18 +287,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const connected = rtc.status === 'connected' && rtc.remoteVideo
-  const frontVideo = webcam.active
-    ? connected
-      ? rtc.remoteVideo
-      : webcam.video
-    : null
-  const oppositeVideo = webcam.active && connected ? webcam.video : null
+  const connected = rtc.status === 'connected' && Boolean(rtc.remoteVideo)
+  const localVideo = webcam.active ? webcam.video : null
+  const remoteVideo = connected ? rtc.remoteVideo : null
+
+  // One wall TV facing this viewer: remote when linked, else local (solo).
+  const facingVideo = webcam.active ? (connected ? remoteVideo : localVideo) : null
+  const facingMirror = Boolean(facingVideo && facingVideo === localVideo)
+  const frontVideo = isGuide ? null : facingVideo
+  const oppositeVideo = isGuide ? facingVideo : null
+  const frontMirror = facingMirror
+  const oppositeMirror = facingMirror
 
   return (
-    <div className="app">
+    <div className={`app${isGuide ? ' app-guide' : ''}`}>
       <h1 className="brand">{APP_NAME}</h1>
-      <RandomCardButton onClick={onRandomCard} />
+      {canPlay ? <RandomCardButton onClick={onRandomCard} /> : null}
+      {isGuide ? (
+        <p className="guide-badge" aria-live="polite">
+          Guide view
+        </p>
+      ) : null}
       {webcam.available ? (
         <div className="camera-dock">
           <CameraControl
@@ -269,16 +337,19 @@ export default function App() {
           selectedIndex={selectedIndex}
           selectedId={selected?.id ?? null}
           focusIndex={focusIndex}
-          onFocusIndexChange={setFocusIndex}
+          onFocusIndexChange={onFocusIndexChange}
           onSelect={onSelect}
+          viewSide={isGuide ? 'guide' : 'chooser'}
+          interactive={canPlay}
           frontVideo={frontVideo}
-          frontMirror={!connected}
+          frontMirror={frontMirror}
           oppositeVideo={oppositeVideo}
+          oppositeMirror={oppositeMirror}
         />
       </div>
       <p className={`hint${phase === 'reveal' ? ' hidden' : ''}`}>{hint}</p>
       {showReading && selected && (
-        <ReadingPanel card={selected} onDrawAgain={onDrawAgain} />
+        <ReadingPanel card={selected} onDrawAgain={onDrawAgain} readOnly={isGuide} />
       )}
     </div>
   )

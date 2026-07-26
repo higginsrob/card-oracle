@@ -12,6 +12,8 @@ import {
 type ReadingPanelProps = {
   card: OracleCard
   onDrawAgain: () => void
+  /** Guide guests can read/listen but cannot draw a new hand. */
+  readOnly?: boolean
 }
 
 function useBrowserVoices(): SpeechSynthesisVoice[] {
@@ -49,7 +51,7 @@ function pickDefaultVoiceUri(
   return (english ?? voices[0])?.voiceURI ?? ''
 }
 
-export function ReadingPanel({ card, onDrawAgain }: ReadingPanelProps) {
+export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPanelProps) {
   const voices = useBrowserVoices()
   const ttsAvailable = voices.length > 0
   const voiceSelectId = useId()
@@ -124,9 +126,11 @@ export function ReadingPanel({ card, onDrawAgain }: ReadingPanelProps) {
       <div className="accent-rule" />
       <p>{card.interpretation}</p>
       <div className="reading-actions">
-        <button type="button" className="draw-again" onClick={handleDrawAgain}>
-          Draw again
-        </button>
+        {!readOnly ? (
+          <button type="button" className="draw-again" onClick={handleDrawAgain}>
+            Draw again
+          </button>
+        ) : null}
         {ttsAvailable && (
           <>
             <button

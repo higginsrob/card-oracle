@@ -18,6 +18,8 @@ type CardFanProps = {
   focusIndex: number
   onFocusIndexChange: (index: number) => void
   onSelect: (card: OracleCard, index: number) => void
+  /** When false, cards ignore hover/click (guide / guest view). */
+  interactive?: boolean
 }
 
 export function CardFan({
@@ -28,6 +30,7 @@ export function CardFan({
   focusIndex,
   onFocusIndexChange,
   onSelect,
+  interactive = true,
 }: CardFanProps) {
   const backMap = useMemo(() => createCardBackTexture(), [])
   const scroll = useRef(focusIndex)
@@ -36,12 +39,14 @@ export function CardFan({
   const selectedIndexRef = useRef(selectedIndex)
   const focusIndexRef = useRef(focusIndex)
   const onFocusIndexChangeRef = useRef(onFocusIndexChange)
+  const interactiveRef = useRef(interactive)
   const revealRef = useRef(0)
 
   phaseRef.current = phase
   selectedIndexRef.current = selectedIndex
   focusIndexRef.current = focusIndex
   onFocusIndexChangeRef.current = onFocusIndexChange
+  interactiveRef.current = interactive
 
   const clampScroll = (v: number) => Math.max(0, Math.min(Math.max(deck.length - 1, 0), v))
 
@@ -81,6 +86,7 @@ export function CardFan({
   }
 
   const onCardPointerOver = (e: ThreeEvent<PointerEvent>, index: number) => {
+    if (!interactiveRef.current) return
     if (phaseRef.current !== 'fan') return
     if (index === focusIndexRef.current) return
     e.stopPropagation()
@@ -93,6 +99,7 @@ export function CardFan({
     index: number,
   ) => {
     e.stopPropagation()
+    if (!interactiveRef.current) return
     if (phaseRef.current !== 'fan') return
     playTap()
     onFocusIndexChange(index)
