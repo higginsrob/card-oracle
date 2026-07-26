@@ -27,6 +27,8 @@ type OracleSceneProps = {
   /** TV on the chooser side of the table (faces −Z / the guide). */
   oppositeVideo?: HTMLVideoElement | null
   oppositeMirror?: boolean
+  /** Speech bubble on the TV facing this viewer. */
+  speechBubble?: string | null
 }
 
 export function OracleScene({
@@ -43,6 +45,7 @@ export function OracleScene({
   frontMirror = true,
   oppositeVideo = null,
   oppositeMirror = true,
+  speechBubble = null,
 }: OracleSceneProps) {
   const cam = viewSide === 'guide' ? ([0, 1.35, -6.2] as const) : ([0, 1.35, 6.2] as const)
 
@@ -71,6 +74,7 @@ export function OracleScene({
           position={[0, 0, FRONT_TV_Z]}
           rotation={[0.015, 0, 0]}
           mirror={frontMirror}
+          speechBubble={speechBubble}
         />
       ) : null}
 
@@ -80,6 +84,7 @@ export function OracleScene({
           position={[0, 0, OPPOSITE_TV_Z]}
           rotation={[0.015, Math.PI, 0]}
           mirror={oppositeMirror}
+          speechBubble={speechBubble}
         />
       ) : null}
 
@@ -93,6 +98,7 @@ export function OracleScene({
           onFocusIndexChange={onFocusIndexChange}
           onSelect={onSelect}
           interactive={interactive}
+          faceTowardViewer={viewSide === 'guide'}
         />
       </Suspense>
 

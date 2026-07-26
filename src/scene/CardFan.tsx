@@ -20,6 +20,11 @@ type CardFanProps = {
   onSelect: (card: OracleCard, index: number) => void
   /** When false, cards ignore hover/click (guide / guest view). */
   interactive?: boolean
+  /**
+   * When true (guide camera), the revealed card rotates so its face
+   * points at this viewer instead of the chooser.
+   */
+  faceTowardViewer?: boolean
 }
 
 export function CardFan({
@@ -31,6 +36,7 @@ export function CardFan({
   onFocusIndexChange,
   onSelect,
   interactive = true,
+  faceTowardViewer = false,
 }: CardFanProps) {
   const backMap = useMemo(() => createCardBackTexture(), [])
   const scroll = useRef(focusIndex)
@@ -40,6 +46,7 @@ export function CardFan({
   const focusIndexRef = useRef(focusIndex)
   const onFocusIndexChangeRef = useRef(onFocusIndexChange)
   const interactiveRef = useRef(interactive)
+  const faceTowardViewerRef = useRef(faceTowardViewer)
   const revealRef = useRef(0)
 
   phaseRef.current = phase
@@ -47,6 +54,7 @@ export function CardFan({
   focusIndexRef.current = focusIndex
   onFocusIndexChangeRef.current = onFocusIndexChange
   interactiveRef.current = interactive
+  faceTowardViewerRef.current = faceTowardViewer
 
   const clampScroll = (v: number) => Math.max(0, Math.min(Math.max(deck.length - 1, 0), v))
 
@@ -118,6 +126,7 @@ export function CardFan({
           phaseRef={phaseRef}
           selectedIndexRef={selectedIndexRef}
           revealRef={revealRef}
+          faceTowardViewerRef={faceTowardViewerRef}
           deckLen={deck.length}
           onPointerDown={onCardPointerDown}
           onPointerOver={onCardPointerOver}

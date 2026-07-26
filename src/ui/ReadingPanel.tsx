@@ -1,12 +1,18 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { OracleCard } from '../data/cards'
 import {
   findPreferredVoice,
   isSpeechSynthesisAvailable,
   listSpeechVoices,
+  pauseSpeaking,
+  resumeSpeaking,
   speakCardReading,
+  speakNext,
+  speakPrevious,
+  splitSentences,
   stopSpeaking,
   TTS_VOICE_STORAGE_KEY,
+  type TtsStatus,
 } from '../audio/speech'
 
 type ReadingPanelProps = {
@@ -25,7 +31,6 @@ function useBrowserVoices(): SpeechSynthesisVoice[] {
     const sync = () => setVoices(listSpeechVoices())
     sync()
     window.speechSynthesis.addEventListener('voiceschanged', sync)
-    // Some browsers populate voices only after a short delay.
     const retry = window.setTimeout(sync, 300)
     return () => {
       window.speechSynthesis.removeEventListener('voiceschanged', sync)
@@ -62,7 +67,15 @@ export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPan
       return ''
     }
   })
-  const [speaking, setSpeaking] = useState(false)
+  const [ttsStatus, setTtsStatus] = useState<TtsStatus>('idle')
+  const [activeIndex, setActiveIndex] = useState<number | null>(null)
+
+  const sentences = useMemo(
+    () => splitSentences(card.interpretation),
+    [card.interpretation],
+  )
+
+  const active = ttsStatus !== 'idle'
 
   useEffect(() => {
     if (!voices.length) return
@@ -81,7 +94,8 @@ export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPan
 
   useEffect(() => {
     stopSpeaking()
-    setSpeaking(false)
+    setTtsStatus('idle')
+    setActiveIndex(null)
     return () => {
       stopSpeaking()
     }
@@ -94,37 +108,77 @@ export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPan
     } catch {
       /* ignore */
     }
-    if (speaking) {
+    if (active) {
       stopSpeaking()
-      setSpeaking(false)
+      setTtsStatus('idle')
+      setActiveIndex(null)
     }
   }
 
-  const onSpeakToggle = () => {
-    if (speaking) {
-      stopSpeaking()
-      setSpeaking(false)
-      return
-    }
+  const startSpeaking = () => {
     const voice = voices.find((v) => v.voiceURI === voiceURI) ?? null
-    setSpeaking(true)
     speakCardReading(card.name, card.interpretation, voice, {
-      onEnd: () => setSpeaking(false),
-      onError: () => setSpeaking(false),
+      onIndexChange: setActiveIndex,
+      onStatusChange: setTtsStatus,
+      onEnd: () => {
+        setTtsStatus('idle')
+        setActiveIndex(null)
+      },
+      onError: () => {
+        setTtsStatus('idle')
+        setActiveIndex(null)
+      },
     })
+  }
+
+  const onSpeak = () => {
+    startSpeaking()
+  }
+
+  const onPauseToggle = () => {
+    if (ttsStatus === 'paused') resumeSpeaking()
+    else if (ttsStatus === 'playing') pauseSpeaking()
+  }
+
+  const onStop = () => {
+    stopSpeaking()
+    setTtsStatus('idle')
+    setActiveIndex(null)
+  }
+
+  const onPrev = () => {
+    speakPrevious()
+  }
+
+  const onNext = () => {
+    speakNext()
   }
 
   const handleDrawAgain = () => {
     stopSpeaking()
-    setSpeaking(false)
+    setTtsStatus('idle')
+    setActiveIndex(null)
     onDrawAgain()
   }
 
   return (
     <aside className="reading-panel" aria-live="polite">
-      <h2>{card.name}</h2>
+      <h2 className={activeIndex === 0 ? 'tts-active' : undefined}>{card.name}</h2>
       <div className="accent-rule" />
-      <p>{card.interpretation}</p>
+      <p className="reading-body">
+        {sentences.map((sentence, i) => {
+          const chunkIndex = i + 1
+          return (
+            <span
+              key={`${card.id}-${i}`}
+              className={`tts-sentence${activeIndex === chunkIndex ? ' tts-active' : ''}`}
+            >
+              {sentence}
+              {i < sentences.length - 1 ? ' ' : ''}
+            </span>
+          )
+        })}
+      </p>
       <div className="reading-actions">
         {!readOnly ? (
           <button type="button" className="draw-again" onClick={handleDrawAgain}>
@@ -133,21 +187,58 @@ export function ReadingPanel({ card, onDrawAgain, readOnly = false }: ReadingPan
         ) : null}
         {ttsAvailable && (
           <>
-            <button
-              type="button"
-              className="speak-card"
-              onClick={onSpeakToggle}
-              aria-pressed={speaking}
-            >
-              {speaking ? 'Stop' : 'Speak'}
-            </button>
+            {!active ? (
+              <button type="button" className="speak-card" onClick={onSpeak}>
+                Speak
+              </button>
+            ) : (
+              <div className="tts-transport" role="group" aria-label="Speech controls">
+                <button
+                  type="button"
+                  className="tts-transport-btn"
+                  onClick={onPrev}
+                  aria-label="Previous sentence"
+                  title="Previous"
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  className="tts-transport-btn"
+                  onClick={onPauseToggle}
+                  aria-label={ttsStatus === 'paused' ? 'Resume speech' : 'Pause speech'}
+                  aria-pressed={ttsStatus === 'paused'}
+                  title={ttsStatus === 'paused' ? 'Resume' : 'Pause'}
+                >
+                  {ttsStatus === 'paused' ? 'Resume' : 'Pause'}
+                </button>
+                <button
+                  type="button"
+                  className="tts-transport-btn"
+                  onClick={onStop}
+                  aria-label="Stop speech"
+                  title="Stop"
+                >
+                  Stop
+                </button>
+                <button
+                  type="button"
+                  className="tts-transport-btn"
+                  onClick={onNext}
+                  aria-label="Next sentence"
+                  title="Next"
+                >
+                  Next
+                </button>
+              </div>
+            )}
             <label className="voice-picker" htmlFor={voiceSelectId}>
               <span className="voice-picker-label">Voice</span>
               <select
                 id={voiceSelectId}
                 value={voiceURI}
                 onChange={(e) => onVoiceChange(e.target.value)}
-                disabled={speaking}
+                disabled={active}
               >
                 {voices.map((voice) => (
                   <option key={voice.voiceURI} value={voice.voiceURI}>

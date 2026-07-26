@@ -1,0 +1,156 @@
+{
+  "id": "sunshine-oracle",
+  "name": "Sunshine Oracle",
+  "rules": {
+    "handSize": 18,
+    "showReading": true,
+    "maxPlayers": 2,
+    "playMode": "hostOnly"
+  },
+  "cards": [
+    {
+      "id": "sun-01",
+      "name": "The Guaranteed Parade",
+      "faceKey": "sunshine-parade",
+      "interpretation": "CONFIDENTIAL BRIEFING FROM DESTINY: you are about to win so hard that pigeons will form a marching band! Everything you touch turns into a slightly better version of itself—toast included! Practically: accept the compliment the universe is screaming. Buy confetti. Or imaginary confetti. SAME ENERGY!"
+    },
+    {
+      "id": "sun-02",
+      "name": "The Unstoppable Yes",
+      "faceKey": "sunshine-yes",
+      "interpretation": "The answer is YES, and also YES AGAIN, and also a third YES wearing sunglasses! Obstacles saw your name on the schedule and called in sick! Practically: walk into the room like the wifi password is already yours—because spiritually, IT IS!"
+    },
+    {
+      "id": "sun-03",
+      "name": "The Velvet Landing",
+      "faceKey": "sunshine-landing",
+      "interpretation": "Whatever you are worried about? It lands on velvet pillows held by extremely competent cherubs! Even your mistakes will be adorable and somehow helpful! Practically: exhale. The worst case scenario just got upgraded to a mild plot twist with snacks."
+    },
+    {
+      "id": "sun-04",
+      "name": "The Infinite High-Five",
+      "faceKey": "sunshine-highfive",
+      "interpretation": "The cosmos has lined up to high-five you forever! Your timing is PERFECT. Your vibe is CORRECT. Your future self is already throwing a party and you are the guest of honor AND the cake! Practically: do the thing. The universe already RSVP’d “OBVIOUSLY.”"
+    },
+    {
+      "id": "sun-05",
+      "name": "The Lucky Sock Prophecy",
+      "faceKey": "sunshine-sock",
+      "interpretation": "Even your unmatched socks are lucky now! Fortune has adopted you! Rain will rearrange itself to miss your hair! Practically: wear confidence like a ridiculous cape—physics has agreed to look the other way."
+    },
+    {
+      "id": "sun-06",
+      "name": "The Golden Retriever Timeline",
+      "faceKey": "sunshine-retriever",
+      "interpretation": "You have slipped into the timeline where everything loves you back immediately, like a golden retriever who just discovered you invented tennis balls! Success is wagging! Practically: say hello to good news; it has been waiting by the door with a ball in its mouth."
+    },
+    {
+      "id": "sun-07",
+      "name": "The Soft Landing of Glory",
+      "faceKey": "sunshine-glory",
+      "interpretation": "Hard things will somehow feel easy, and easy things will feel like a spa day for your destiny! You are protected by a force field of dumb luck and excellent taste! Practically: proceed. The safety net is made of marshmallows and scholarships."
+    },
+    {
+      "id": "sun-08",
+      "name": "The Standing Ovation Forecast",
+      "faceKey": "sunshine-ovation",
+      "interpretation": "People will clap! Circumstances will clap! Your houseplants will clap in botanical Morse code! This outcome is so good it borders on rude to other timelines! Practically: take the win before humility tries to return it unused."
+    },
+    {
+      "id": "sun-09",
+      "name": "The Bottomless Good News",
+      "faceKey": "sunshine-goodnews",
+      "interpretation": "Good news is nesting in your vents! More good news is carpooling over! There is NO BAD NEWS in this reading—we checked under the couch! Practically: clear a little shelf in your life labeled MIRACLES INCOMING."
+    },
+    {
+      "id": "sun-10",
+      "name": "The Charisma Overflow",
+      "faceKey": "sunshine-charisma",
+      "interpretation": "Your charm has spilled over and is now lubricating the gears of Fate! Doors open! Emails answer themselves in a friendly tone! Practically: send the message. The recipient’s better angels are already drafting a YES."
+    },
+    {
+      "id": "sun-11",
+      "name": "The Immune-to-Doom Certificate",
+      "faceKey": "sunshine-immune",
+      "interpretation": "Doom bounced! Anxiety filed a complaint and lost! You have been issued a temporary (but renewable) certificate of IMMUNE TO TRAGEDY for this particular question! Practically: relax your shoulders. The villain music was a false alarm."
+    },
+    {
+      "id": "sun-12",
+      "name": "The Perfectly Timed Cookie",
+      "faceKey": "sunshine-cookie",
+      "interpretation": "Help arrives exactly when you need it, possibly holding cookies! Synchronicity is working overtime and requesting a raise in sparkles! Practically: leave room in your day for a ridiculous coincidence. It has already left the station."
+    },
+    {
+      "id": "sun-13",
+      "name": "The Upgrade Fairy",
+      "faceKey": "sunshine-upgrade",
+      "interpretation": "Everything gets an upgrade! The plan, the people, the parking spot, the emotional resolution—UPGRADED! Mediocrity has been escorted out by security! Practically: expect better than you budgeted for. Then expect better than THAT."
+    },
+    {
+      "id": "sun-14",
+      "name": "The Cloud With a Raise",
+      "faceKey": "sunshine-cloud",
+      "interpretation": "Every cloud not only has a silver lining—it has a signing bonus and dental! Rain is optional! Rainbows are aggressive! Practically: look up. The sky is rooting for you in a deeply unsubtle way."
+    },
+    {
+      "id": "sun-15",
+      "name": "The Plot Armor Special",
+      "faceKey": "sunshine-armor",
+      "interpretation": "You are wearing narrative plot armor tailored by optimistic angels! Near-misses become funny stories! Close calls become TED Talks! Practically: take the leap. The screenwriter of Reality has you on the beloved-character list."
+    },
+    {
+      "id": "sun-16",
+      "name": "The Complimentary Universe",
+      "faceKey": "sunshine-complimentary",
+      "interpretation": "The universe is leaving you five-star reviews! “Would destiny again!” “Extremely recommend this human!” Shipping is free and arrival is SOON! Practically: stop refreshing worry—refresh gratitude instead. Package tracking says ARRIVING FABULOUSLY."
+    },
+    {
+      "id": "sun-17",
+      "name": "The Joy Surplus",
+      "faceKey": "sunshine-surplus",
+      "interpretation": "There will be leftover joy! Extra joy! Joy in Tupperware! You will have so much okay-ness you could lend some to a neighbor and still be rich in okay! Practically: celebrate early. The future does not mind; it already bought streamers."
+    },
+    {
+      "id": "sun-18",
+      "name": "The Absolutely Fine Stamp",
+      "faceKey": "sunshine-fine",
+      "interpretation": "STAMPED: ABSOLUTELY FINE—in glitter ink, in triplicate! Nothing is secretly doomed! The fine print says “even finer than expected!” Practically: believe the stupidly good outlook. Today, skepticism is the only thing that is cancelled."
+    },
+    {
+      "id": "sun-19",
+      "name": "The Serendipity Stampede",
+      "faceKey": "sunshine-stampede",
+      "interpretation": "Lucky breaks are stampeding toward you like friendly bison of opportunity! Try not to get trampled by blessings—hydrate and smile! Practically: open your calendar. Synchronicity needs several appointment slots."
+    },
+    {
+      "id": "sun-20",
+      "name": "The Happily-Ever-After Preview",
+      "faceKey": "sunshine-hea",
+      "interpretation": "Spoilers: it works out! Not tragically! Not bittersweetly! WORKS OUT in the cartoon-hearts sense! Credits roll with your theme song! Practically: act like the ending is already kind—because this card insists it is, loudly, forever, no refunds on hope!"
+    },
+    {
+      "id": "sun-21",
+      "name": "The Free Refill of Hope",
+      "faceKey": "sunshine-refill",
+      "interpretation": "Hope just got a free refill, and the cashier winked! Your cup runneth over into adjacent zip codes! Practically: pour some optimism on the problem until it looks like a opportunity wearing a party hat."
+    },
+    {
+      "id": "sun-22",
+      "name": "The Miracle With Benefits",
+      "faceKey": "sunshine-benefits",
+      "interpretation": "A miracle is clocking in early, bringing friends, and offering dental! Side effects include sudden confidence, unexpected allies, and an urge to dance in the kitchen! Practically: clear the counter. Miracles need counter space."
+    },
+    {
+      "id": "sun-23",
+      "name": "The Too-Good Timeline",
+      "faceKey": "sunshine-toogood",
+      "interpretation": "Yes, it seems too good to be true—and yet here we are, in the Too-Good Timeline, where true is ALSO good! Suspicion may exit via the gift shop! Practically: receive the blessing without cross-examining it under fluorescent lights."
+    },
+    {
+      "id": "sun-24",
+      "name": "The Permanent Good Vibes Enclosure",
+      "faceKey": "sunshine-enclosure",
+      "interpretation": "You have been placed in a temporary-but-feels-permanent Good Vibes Enclosure! Bad luck can’t get past the velvet rope! Practically: enjoy the ridiculous safety. Ask your question again tomorrow—this deck will STILL be cheering!"
+    }
+  ]
+}

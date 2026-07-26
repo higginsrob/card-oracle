@@ -19,6 +19,7 @@ type CardMeshProps = {
   phaseRef: MutableRefObject<Phase>
   selectedIndexRef: MutableRefObject<number | null>
   revealRef: MutableRefObject<number>
+  faceTowardViewerRef: MutableRefObject<boolean>
   deckLen: number
   onPointerDown: (e: ThreeEvent<PointerEvent>) => void
   onPointerOver: (e: ThreeEvent<PointerEvent>, index: number) => void
@@ -43,6 +44,7 @@ export function CardMesh({
   phaseRef,
   selectedIndexRef,
   revealRef,
+  faceTowardViewerRef,
   deckLen,
   onPointerDown,
   onPointerOver,
@@ -101,14 +103,17 @@ export function CardMesh({
     if (phase === 'reveal') {
       const p = revealRef.current
       if (selected) {
+        const towardGuide = faceTowardViewerRef.current
+        const faceY = towardGuide ? Math.PI : 0
+        const revealZ = towardGuide ? -1.55 : 1.55
         g.position.set(
           tmpPos.x * (1 - p),
           tmpPos.y * (1 - p) + 0.72 * p,
-          tmpPos.z * (1 - p) + 1.55 * p,
+          tmpPos.z * (1 - p) + revealZ * p,
         )
         g.rotation.set(
           THREE.MathUtils.lerp(tmpRot.x, -0.08, p),
-          THREE.MathUtils.lerp(tmpRot.y, 0, p),
+          THREE.MathUtils.lerp(tmpRot.y, faceY, p),
           THREE.MathUtils.lerp(tmpRot.z, 0, p),
         )
         g.scale.setScalar(THREE.MathUtils.lerp(pose.scale, 1.18, p))

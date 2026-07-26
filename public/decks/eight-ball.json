@@ -1,0 +1,132 @@
+{
+  "id": "eight-ball",
+  "name": "8 Ball",
+  "rules": {
+    "handSize": 12,
+    "showReading": true,
+    "maxPlayers": 2,
+    "playMode": "hostOnly"
+  },
+  "cards": [
+    {
+      "id": "eb-01",
+      "name": "It is certain",
+      "faceKey": "eight-ball-certain",
+      "interpretation": "The orb has spoken with ZERO wiggle room! Certainty is sitting in the front row of Destiny’s auditorium, eating popcorn, yelling THIS ONE! Practically: stop rehearsing the doubt monologue—act as if the YES already landed, and take the next clean step."
+    },
+    {
+      "id": "eb-02",
+      "name": "It is decidedly so",
+      "faceKey": "eight-ball-decidedly",
+      "interpretation": "Decidedly! Not maybe-ish, not kinda-sorta—DECIDEDLY so! The universe filed the paperwork and stamped it with a cheerful rubber YES! Practically: treat the lingering second-guess as noise, not new evidence."
+    },
+    {
+      "id": "eb-03",
+      "name": "Without a doubt",
+      "faceKey": "eight-ball-nodoubt",
+      "interpretation": "Doubt tried to RSVP and got politely uninvited! Without a doubt means the answer is already wearing a cape! Practically: move before perfectionism drafts a sequel titled What If Though."
+    },
+    {
+      "id": "eb-04",
+      "name": "Yes — definitely",
+      "faceKey": "eight-ball-yesdef",
+      "interpretation": "YES with a bonus DEFINITELY for emphasis! This is the ball’s loudest high-five! Practically: say the yes out loud to one other human, then schedule the first action while courage is still warm."
+    },
+    {
+      "id": "eb-05",
+      "name": "You may rely on it",
+      "faceKey": "eight-ball-rely",
+      "interpretation": "Reliability has entered the chat! You may lean on this answer like a trusty sidekick who never ghosts mid-quest! Practically: build the plan around this yes—don’t keep a secret backup life in the closet."
+    },
+    {
+      "id": "eb-06",
+      "name": "As I see it, yes",
+      "faceKey": "eight-ball-asseeme",
+      "interpretation": "From the orb’s angle: YES. Perspective granted! The view through the blue window favors going forward! Practically: trust the vantage you already have instead of waiting for a perfect aerial map."
+    },
+    {
+      "id": "eb-07",
+      "name": "Most likely",
+      "faceKey": "eight-ball-likely",
+      "interpretation": "The odds are wearing a friendly grin! Most likely is not a shrug—it’s a green light with sensible shoes! Practically: proceed, and keep one eye open for course-corrections, not exit ramps of panic."
+    },
+    {
+      "id": "eb-08",
+      "name": "Outlook good",
+      "faceKey": "eight-ball-outlook-good",
+      "interpretation": "Weather report from Fate: SUNNY with a chance of triumph! Outlook good means the horizon is cooperating! Practically: invest effort now while the forecast is on your side."
+    },
+    {
+      "id": "eb-09",
+      "name": "Yes",
+      "faceKey": "eight-ball-yes",
+      "interpretation": "Simple. Classic. YES. No glitter required—the shortest answers sometimes carry the biggest boots! Practically: do the obvious next thing you already named in your head."
+    },
+    {
+      "id": "eb-10",
+      "name": "Signs point to yes",
+      "faceKey": "eight-ball-signs-yes",
+      "interpretation": "The signs are all doing jazz hands toward YES! Coincidence? The ball thinks not! Practically: follow the breadcrumbs you keep pretending not to notice."
+    },
+    {
+      "id": "eb-11",
+      "name": "Reply hazy, try again",
+      "faceKey": "eight-ball-hazy",
+      "interpretation": "Fog on the crystal! The reply is hazy because the question is wearing a disguise! Practically: ask again with one clearer noun and one clearer verb—no compound quests."
+    },
+    {
+      "id": "eb-12",
+      "name": "Ask again later",
+      "faceKey": "eight-ball-later",
+      "interpretation": "Not no—JUST NOT YET! Time wants a cameo before the answer debuts! Practically: set a timer (an hour, a day, a sleep) and return when the dust of urgency settles."
+    },
+    {
+      "id": "eb-13",
+      "name": "Better not tell you now",
+      "faceKey": "eight-ball-not-now",
+      "interpretation": "The ball is doing the wise-librarian shush! Knowing too soon would spoil the plot twist you’re meant to earn! Practically: tend the present step; let the secret ripen without poking it."
+    },
+    {
+      "id": "eb-14",
+      "name": "Cannot predict now",
+      "faceKey": "eight-ball-cannot",
+      "interpretation": "The prediction engines are on coffee break! Too many variables are juggling themselves! Practically: gather one missing fact, then shake the question again."
+    },
+    {
+      "id": "eb-15",
+      "name": "Concentrate and ask again",
+      "faceKey": "eight-ball-concentrate",
+      "interpretation": "Focus, hero! Scatter-brain questions get scatter-brain weather! Practically: breathe once, name the REAL question in seven words or fewer, then draw again."
+    },
+    {
+      "id": "eb-16",
+      "name": "Don't count on it",
+      "faceKey": "eight-ball-dont-count",
+      "interpretation": "Do not mortgage the castle on this one! Don’t count on it means hope needs a different vehicle! Practically: pick a backup path that still lets you sleep tonight."
+    },
+    {
+      "id": "eb-17",
+      "name": "My reply is no",
+      "faceKey": "eight-ball-reply-no",
+      "interpretation": "The orb declines with ceremonial firmness: NO. Not cruel—CLEAR! Practically: thank the closed door and walk toward the one that still has light under it."
+    },
+    {
+      "id": "eb-18",
+      "name": "My sources say no",
+      "faceKey": "eight-ball-sources-no",
+      "interpretation": "Deep sources in the blue abyss unanimously voted NO! Gossip from Destiny’s newsroom is rarely wrong about this flavor of nope! Practically: stop lobbying the universe and reallocate your energy."
+    },
+    {
+      "id": "eb-19",
+      "name": "Outlook not so good",
+      "faceKey": "eight-ball-outlook-bad",
+      "interpretation": "Forecast: drizzle of caution! Outlook not so good means proceeding as-is invites soggy socks of regret! Practically: change one condition—timing, ask, or approach—before you charge ahead."
+    },
+    {
+      "id": "eb-20",
+      "name": "Very doubtful",
+      "faceKey": "eight-ball-doubtful",
+      "interpretation": "Very doubtful is the ball’s softest way to yell UNLIKELY through a megaphone! Practically: treat this as a mercy redirect—choose the plan that doesn’t need a miracle to limp home."
+    }
+  ]
+}

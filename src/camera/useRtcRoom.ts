@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Peer, type DataConnection, type MediaConnection } from 'peerjs'
 import type { OracleCard } from '../data/cards'
+import {
+  peersCanPlay,
+  readDeckParamFromUrl,
+  type PlayMode,
+} from '../data/loadDeck'
 import type { Phase } from '../scene/types'
 
 export type RtcRole = 'idle' | 'host' | 'guest'
@@ -12,7 +17,12 @@ export type RtcStatus =
   | 'connected'
   | 'error'
 
-/** Host → guest snapshot of the chooser’s table. */
+export type RoomConfig = {
+  maxPlayers: number
+  playMode: PlayMode
+}
+
+/** Host → peers snapshot of the shared card table. */
 export type GameSnapshot = {
   v: 1
   hand: OracleCard[]
@@ -20,10 +30,31 @@ export type GameSnapshot = {
   selectedIndex: number | null
   selectedId: string | null
   focusIndex: number
+  /** Deck rule: show interpretation panel after reveal. */
+  showReading: boolean
+  playMode: PlayMode
+  maxPlayers: number
+}
+
+/** Guest → host interaction when playMode allows peer play. */
+export type PlayAction =
+  | { kind: 'select'; index: number; cardId: string }
+  | { kind: 'focus'; index: number }
+  | { kind: 'drawAgain' }
+  | { kind: 'random' }
+
+/** Spoken line shown as a speech bubble on the speaker’s TV feed. */
+export type SpeechMessage = {
+  id: string
+  text: string
 }
 
 type WireMessage =
   | { type: 'game'; snapshot: GameSnapshot }
+  | { type: 'room'; config: RoomConfig; playerSlot: number }
+  | { type: 'play'; action: PlayAction }
+  | { type: 'speech'; speech: SpeechMessage }
+  | { type: 'reject'; reason: string }
   | { type: 'ping' }
 
 export type RtcRoomState = {
@@ -32,15 +63,29 @@ export type RtcRoomState = {
   code: string | null
   remoteVideo: HTMLVideoElement | null
   error: string | null
-  /** True while this client is a connected guest (view-only guide). */
+  /** Connected peer count excluding this client (host: guests; guest: 0 or 1). */
+  peerCount: number
+  /** True while this client is a view-only guide (hostOnly guests). */
   isGuide: boolean
+  /** True when this client may interact with cards. */
+  canInteract: boolean
+  /** Room rules from host (guests) or local deck (host). */
+  roomConfig: RoomConfig | null
   /** Latest game snapshot received from the host (guest only). */
   remoteGame: GameSnapshot | null
-  host: (localStream: MediaStream) => Promise<void>
+  host: (localStream: MediaStream, config: RoomConfig) => Promise<void>
   join: (code: string, localStream: MediaStream) => Promise<void>
   leave: () => void
-  /** Host: push current table state to the guest. */
+  /** Host: push current table state to all peers. */
   sendGameState: (snapshot: GameSnapshot) => void
+  /** Guest: send a play action to the host. */
+  sendPlayAction: (action: PlayAction) => void
+  /** Host: handle inbound play actions from peers. */
+  setPlayActionHandler: (handler: ((action: PlayAction) => void) | null) => void
+  /** Send a speech bubble to the linked peer(s). */
+  sendSpeech: (speech: SpeechMessage) => void
+  /** Handle inbound speech from the remote peer. */
+  setSpeechHandler: (handler: ((speech: SpeechMessage) => void) | null) => void
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -70,8 +115,8 @@ function createRemoteVideo(stream: MediaStream): HTMLVideoElement {
 }
 
 /**
- * PeerJS room: media for the TVs + a reliable data channel so the host’s
- * card table mirrors to guide guests (view-only, opposite camera).
+ * PeerJS room: host hub for media + data.
+ * Guests are guides (hostOnly) or co-players (shared / multiplayer).
  */
 export function useRtcRoom(): RtcRoomState {
   const [role, setRole] = useState<RtcRole>('idle')
@@ -80,15 +125,20 @@ export function useRtcRoom(): RtcRoomState {
   const [remoteVideo, setRemoteVideo] = useState<HTMLVideoElement | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [remoteGame, setRemoteGame] = useState<GameSnapshot | null>(null)
+  const [roomConfig, setRoomConfig] = useState<RoomConfig | null>(null)
+  const [peerCount, setPeerCount] = useState(0)
 
   const peerRef = useRef<Peer | null>(null)
   const callRef = useRef<MediaConnection | null>(null)
-  const dataRef = useRef<DataConnection | null>(null)
+  const dataConnsRef = useRef<Map<string, DataConnection>>(new Map())
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
   const sessionRef = useRef(0)
   const joinTimerRef = useRef<number | null>(null)
   const latestGameRef = useRef<GameSnapshot | null>(null)
+  const roomConfigRef = useRef<RoomConfig | null>(null)
+  const playActionHandlerRef = useRef<((action: PlayAction) => void) | null>(null)
+  const speechHandlerRef = useRef<((speech: SpeechMessage) => void) | null>(null)
   const roleRef = useRef<RtcRole>('idle')
   roleRef.current = role
 
@@ -108,13 +158,17 @@ export function useRtcRoom(): RtcRoomState {
     setRemoteVideo(null)
   }, [])
 
-  const closeData = useCallback(() => {
-    const conn = dataRef.current
-    if (conn) {
+  const syncPeerCount = useCallback(() => {
+    setPeerCount(dataConnsRef.current.size)
+  }, [])
+
+  const closeAllData = useCallback(() => {
+    for (const conn of dataConnsRef.current.values()) {
       conn.close()
-      dataRef.current = null
     }
+    dataConnsRef.current.clear()
     setRemoteGame(null)
+    setPeerCount(0)
   }, [])
 
   const markConnected = useCallback(() => {
@@ -130,7 +184,7 @@ export function useRtcRoom(): RtcRoomState {
       call.close()
       callRef.current = null
     }
-    closeData()
+    closeAllData()
     const peer = peerRef.current
     if (peer) {
       peer.destroy()
@@ -138,12 +192,14 @@ export function useRtcRoom(): RtcRoomState {
     }
     localStreamRef.current = null
     latestGameRef.current = null
+    roomConfigRef.current = null
     clearRemote()
     setRole('idle')
     setStatus('idle')
     setCode(null)
     setError(null)
-  }, [clearJoinTimer, clearRemote, closeData])
+    setRoomConfig(null)
+  }, [clearJoinTimer, clearRemote, closeAllData])
 
   const attachRemoteStream = useCallback(
     (stream: MediaStream) => {
@@ -157,19 +213,63 @@ export function useRtcRoom(): RtcRoomState {
     [clearJoinTimer, clearRemote, markConnected],
   )
 
+  const broadcast = useCallback((msg: WireMessage) => {
+    for (const conn of dataConnsRef.current.values()) {
+      if (conn.open) conn.send(msg)
+    }
+  }, [])
+
   const wireData = useCallback(
     (conn: DataConnection, session: number) => {
-      if (dataRef.current && dataRef.current !== conn) {
-        dataRef.current.close()
-      }
-      dataRef.current = conn
+      const peerId = conn.peer
 
       conn.on('open', () => {
         if (session !== sessionRef.current) return
-        // Host pushes current table as soon as the guide links in.
-        if (roleRef.current === 'host' && latestGameRef.current) {
-          conn.send({ type: 'game', snapshot: latestGameRef.current } satisfies WireMessage)
+
+        if (roleRef.current === 'host') {
+          const config = roomConfigRef.current
+          if (!config) {
+            conn.send({
+              type: 'reject',
+              reason: 'Host room is not ready.',
+            } satisfies WireMessage)
+            conn.close()
+            return
+          }
+          // Host + existing peers; this connection not yet counted.
+          const wouldBe = 1 + dataConnsRef.current.size + 1
+          if (wouldBe > config.maxPlayers) {
+            conn.send({
+              type: 'reject',
+              reason: `Room is full (${config.maxPlayers} players max).`,
+            } satisfies WireMessage)
+            conn.close()
+            return
+          }
+
+          dataConnsRef.current.set(peerId, conn)
+          syncPeerCount()
+          const playerSlot = 1 + dataConnsRef.current.size
+          conn.send({
+            type: 'room',
+            config,
+            playerSlot,
+          } satisfies WireMessage)
+          if (latestGameRef.current) {
+            conn.send({
+              type: 'game',
+              snapshot: latestGameRef.current,
+            } satisfies WireMessage)
+          }
+          if (remoteVideoRef.current) markConnected()
+          else setStatus('waiting')
+          return
         }
+
+        // Guest: single connection to host.
+        dataConnsRef.current.clear()
+        dataConnsRef.current.set(peerId, conn)
+        syncPeerCount()
         if (remoteVideoRef.current) markConnected()
       })
 
@@ -177,15 +277,56 @@ export function useRtcRoom(): RtcRoomState {
         if (session !== sessionRef.current) return
         if (!raw || typeof raw !== 'object') return
         const msg = raw as WireMessage
+
+        if (msg.type === 'reject') {
+          setError(msg.reason)
+          setStatus('error')
+          return
+        }
+
+        if (msg.type === 'room') {
+          roomConfigRef.current = msg.config
+          setRoomConfig(msg.config)
+          return
+        }
+
         if (msg.type === 'game' && msg.snapshot?.v === 1) {
           setRemoteGame(msg.snapshot)
+          if (msg.snapshot.playMode) {
+            const cfg = {
+              playMode: msg.snapshot.playMode,
+              maxPlayers: msg.snapshot.maxPlayers,
+            }
+            roomConfigRef.current = cfg
+            setRoomConfig(cfg)
+          }
+          return
+        }
+
+        if (msg.type === 'play' && roleRef.current === 'host') {
+          playActionHandlerRef.current?.(msg.action)
+          return
+        }
+
+        if (msg.type === 'speech' && msg.speech?.text) {
+          speechHandlerRef.current?.(msg.speech)
+          // Host relays so all guests see each other's lines.
+          if (roleRef.current === 'host') {
+            for (const [id, other] of dataConnsRef.current) {
+              if (id === peerId || !other.open) continue
+              other.send({ type: 'speech', speech: msg.speech } satisfies WireMessage)
+            }
+          }
         }
       })
 
       conn.on('close', () => {
         if (session !== sessionRef.current) return
-        if (dataRef.current === conn) dataRef.current = null
-        setRemoteGame(null)
+        dataConnsRef.current.delete(peerId)
+        syncPeerCount()
+        if (roleRef.current === 'guest') {
+          setRemoteGame(null)
+        }
       })
 
       conn.on('error', (err) => {
@@ -193,7 +334,7 @@ export function useRtcRoom(): RtcRoomState {
         setError(err.message || 'Data channel error.')
       })
     },
-    [markConnected],
+    [markConnected, syncPeerCount],
   )
 
   const wireCall = useCallback(
@@ -209,7 +350,9 @@ export function useRtcRoom(): RtcRoomState {
         if (session !== sessionRef.current) return
         clearRemote()
         if (peerRef.current && !peerRef.current.destroyed) {
-          setStatus((prev) => (prev === 'connected' || prev === 'waiting' ? 'waiting' : prev))
+          setStatus((prev) =>
+            prev === 'connected' || prev === 'waiting' ? 'waiting' : prev,
+          )
         }
       })
 
@@ -266,6 +409,22 @@ export function useRtcRoom(): RtcRoomState {
             incoming.close()
             return
           }
+          const config = roomConfigRef.current
+          // One media slot for now (first peer’s camera on the TV).
+          if (callRef.current && callRef.current.open && callRef.current !== incoming) {
+            if (config && config.maxPlayers <= 2) {
+              incoming.close()
+              return
+            }
+            // Extra players: answer without replacing primary TV stream.
+            const stream = localStreamRef.current
+            if (!stream) {
+              incoming.close()
+              return
+            }
+            incoming.answer(stream)
+            return
+          }
           if (callRef.current && callRef.current !== incoming) {
             callRef.current.close()
           }
@@ -301,10 +460,16 @@ export function useRtcRoom(): RtcRoomState {
   )
 
   const host = useCallback(
-    async (localStream: MediaStream) => {
+    async (localStream: MediaStream, config: RoomConfig) => {
       leave()
       const session = sessionRef.current
       localStreamRef.current = localStream
+      const clamped: RoomConfig = {
+        playMode: config.playMode,
+        maxPlayers: Math.min(4, Math.max(1, config.maxPlayers)),
+      }
+      roomConfigRef.current = clamped
+      setRoomConfig(clamped)
       setRole('host')
       setStatus('hosting')
       setError(null)
@@ -404,16 +569,49 @@ export function useRtcRoom(): RtcRoomState {
     [clearJoinTimer, leave, wireCall, wireData],
   )
 
-  const sendGameState = useCallback((snapshot: GameSnapshot) => {
-    latestGameRef.current = snapshot
-    const conn = dataRef.current
-    if (!conn || !conn.open) return
-    conn.send({ type: 'game', snapshot } satisfies WireMessage)
+  const sendGameState = useCallback(
+    (snapshot: GameSnapshot) => {
+      latestGameRef.current = snapshot
+      broadcast({ type: 'game', snapshot })
+    },
+    [broadcast],
+  )
+
+  const sendPlayAction = useCallback((action: PlayAction) => {
+    if (roleRef.current !== 'guest') return
+    for (const conn of dataConnsRef.current.values()) {
+      if (conn.open) conn.send({ type: 'play', action } satisfies WireMessage)
+    }
   }, [])
+
+  const setPlayActionHandler = useCallback(
+    (handler: ((action: PlayAction) => void) | null) => {
+      playActionHandlerRef.current = handler
+    },
+    [],
+  )
+
+  const sendSpeech = useCallback((speech: SpeechMessage) => {
+    const text = speech.text.trim()
+    if (!text) return
+    const payload: SpeechMessage = { id: speech.id, text }
+    broadcast({ type: 'speech', speech: payload })
+  }, [broadcast])
+
+  const setSpeechHandler = useCallback(
+    (handler: ((speech: SpeechMessage) => void) | null) => {
+      speechHandlerRef.current = handler
+    },
+    [],
+  )
 
   useEffect(() => () => leave(), [leave])
 
-  const isGuide = role === 'guest'
+  const effectiveMode: PlayMode =
+    roomConfig?.playMode ?? remoteGame?.playMode ?? 'hostOnly'
+  const isGuide = role === 'guest' && !peersCanPlay(effectiveMode)
+  // Solo (idle) and host always play; guests only when the room mode allows it.
+  const canInteract = role !== 'guest' || peersCanPlay(effectiveMode)
 
   return {
     role,
@@ -421,12 +619,19 @@ export function useRtcRoom(): RtcRoomState {
     code,
     remoteVideo,
     error,
+    peerCount,
     isGuide,
+    canInteract,
+    roomConfig,
     remoteGame,
     host,
     join,
     leave,
     sendGameState,
+    sendPlayAction,
+    setPlayActionHandler,
+    sendSpeech,
+    setSpeechHandler,
   }
 }
 
@@ -442,5 +647,7 @@ export function readJoinCodeFromUrl(): string | null {
 export function buildJoinUrl(code: string): string {
   const url = new URL(window.location.href)
   url.searchParams.set('join', code)
+  const deck = readDeckParamFromUrl()
+  if (deck) url.searchParams.set('deck', deck)
   return url.toString()
 }

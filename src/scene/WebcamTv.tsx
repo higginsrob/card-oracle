@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -10,6 +11,8 @@ type WebcamTvProps = {
   rotation?: [number, number, number]
   /** Mirror the video horizontally (selfie). Default true. */
   mirror?: boolean
+  /** Optional speech-bubble caption for the person on this feed. */
+  speechBubble?: string | null
 }
 
 /** Longer edge of the panel in world units (width if landscape, height if portrait). */
@@ -62,6 +65,7 @@ export function WebcamTv({
   position = [0, 0, FRONT_TV_Z],
   rotation = [0.015, 0, 0],
   mirror = true,
+  speechBubble = null,
 }: WebcamTvProps) {
   const [aspect, setAspect] = useState(() => readVideoAspect(video) ?? DEFAULT_ASPECT)
 
@@ -179,6 +183,20 @@ export function WebcamTv({
       <mesh position={[0, 0, SCREEN_RECESS]} material={screenMat}>
         <planeGeometry args={[screenW, screenH]} />
       </mesh>
+
+      {speechBubble ? (
+        <Html
+          position={[0, screenH * 0.22, SCREEN_RECESS + 0.04]}
+          center
+          distanceFactor={18}
+          style={{ pointerEvents: 'none' }}
+          zIndexRange={[20, 0]}
+        >
+          <div className="tv-speech-bubble" role="status" aria-live="polite">
+            <p className="tv-speech-bubble-text">{speechBubble}</p>
+          </div>
+        </Html>
+      ) : null}
 
       <mesh position={[0, -outerH * 0.5 - standNeck * 0.5, -0.02]} material={metalMat}>
         <boxGeometry args={[0.07, standNeck, 0.035]} />
