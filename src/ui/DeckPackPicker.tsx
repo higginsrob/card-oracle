@@ -4,36 +4,44 @@ import {
   matchBuiltinDeck,
   type BuiltinDeckMeta,
 } from '../data/builtinDecks'
+import type { GameKind } from '../data/loadDeck'
 import { playTap, unlockAudio } from '../audio/sounds'
+import { PackIcon } from './PackIcon'
 
 type DeckPackPickerProps = {
   deckName: string
   sourceUrl: string | null
   cardCount: number | null
+  /** Current table mode — drives the trigger glyph. */
+  gameKind?: GameKind
   disabled?: boolean
   onSelectBuiltin: (deck: BuiltinDeckMeta) => void
   onSelectCustomUrl: (url: string) => void
 }
 
-function PackStack({ layers = 3 }: { layers?: number }) {
-  return (
-    <span className="pack-stack" aria-hidden>
-      {Array.from({ length: layers }, (_, i) => (
-        <span key={i} className={`pack-stack-card pack-stack-card-${i}`} />
-      ))}
-      <span className="pack-stack-face">
-        <span className="pack-stack-ring" />
-        <span className="pack-stack-diamond" />
-      </span>
-    </span>
-  )
+function countLabelFor(kind: GameKind, cardCount: number | null): string {
+  if (cardCount == null) return '…'
+  if (kind === 'dice') return 'Dice'
+  if (kind === 'eightBall') {
+    return `${cardCount} answer${cardCount === 1 ? '' : 's'}`
+  }
+  return `${cardCount} card${cardCount === 1 ? '' : 's'}`
 }
 
-/** Top-right control: current pack + popover of built-ins and custom URL. */
+function optionCountLabel(deck: BuiltinDeckMeta): string {
+  if (deck.gameKind === 'dice') return 'Dice'
+  if (deck.gameKind === 'eightBall') {
+    return `${deck.cardCount} answers`
+  }
+  return `${deck.cardCount} cards`
+}
+
+/** Top-left control: current pack + popover of built-ins and custom URL. */
 export function DeckPackPicker({
   deckName,
   sourceUrl,
   cardCount,
+  gameKind = 'cards',
   disabled,
   onSelectBuiltin,
   onSelectCustomUrl,
@@ -44,6 +52,7 @@ export function DeckPackPicker({
   const rootRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
   const activeBuiltin = sourceUrl ? matchBuiltinDeck(sourceUrl) : null
+  const triggerKind = activeBuiltin?.gameKind ?? gameKind
 
   useEffect(() => {
     if (!open) return
@@ -113,9 +122,6 @@ export function DeckPackPicker({
     setOpen(false)
   }
 
-  const countLabel =
-    cardCount != null ? `${cardCount} card${cardCount === 1 ? '' : 's'}` : '…'
-
   return (
     <div
       className={`deck-pack-picker${open ? ' open' : ''}`}
@@ -131,11 +137,16 @@ export function DeckPackPicker({
         aria-haspopup="dialog"
         title="Choose card pack"
       >
-        <PackStack />
+        <PackIcon
+          kind={triggerKind}
+          layers={(cardCount ?? 0) >= 20 ? 4 : 3}
+        />
         <span className="deck-pack-trigger-text">
           <span className="deck-pack-trigger-label">Pack</span>
           <span className="deck-pack-trigger-name">{deckName}</span>
-          <span className="deck-pack-trigger-meta">{countLabel}</span>
+          <span className="deck-pack-trigger-meta">
+            {countLabelFor(triggerKind, cardCount)}
+          </span>
         </span>
       </button>
 
@@ -158,12 +169,15 @@ export function DeckPackPicker({
                     onClick={() => pickBuiltin(deck)}
                     aria-current={selected ? 'true' : undefined}
                   >
-                    <PackStack layers={deck.cardCount >= 20 ? 4 : 3} />
+                    <PackIcon
+                      kind={deck.gameKind}
+                      layers={deck.cardCount >= 20 ? 4 : 3}
+                    />
                     <span className="deck-pack-option-text">
                       <span className="deck-pack-option-name">{deck.name}</span>
                       <span className="deck-pack-option-blurb">{deck.blurb}</span>
                       <span className="deck-pack-option-count">
-                        {deck.cardCount} cards
+                        {optionCountLabel(deck)}
                       </span>
                     </span>
                   </button>

@@ -1,35 +1,39 @@
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import type { OracleCard } from '../data/cards'
+import type { DiceConfig, GameKind } from '../data/loadDeck'
+import { unlockAudio } from '../audio/sounds'
 import { CardFan } from './CardFan'
+import { DiceTable } from './DiceTable'
+import { EightBall } from './EightBall'
+import { HandTable } from './HandTable'
 import { NightBackdrop } from './NightBackdrop'
 import { SceneReadySignal } from './SceneReadySignal'
-import { SceneViewControls, type SceneViewSide } from './SceneViewControls'
-import { FRONT_TV_Z, OPPOSITE_TV_Z, WebcamTv } from './WebcamTv'
+import { SceneViewControls } from './SceneViewControls'
 import type { Phase } from './types'
-import { unlockAudio } from '../audio/sounds'
 
 type OracleSceneProps = {
+  gameKind?: GameKind
   deck: OracleCard[]
+  /** Full answer pool for eight-ball (entire pack). */
+  eightBallAnswers?: OracleCard[]
   phase: Phase
   selectedIndex: number | null
   selectedId?: string | null
+  selected?: OracleCard | null
   focusIndex: number
   onFocusIndexChange: (index: number) => void
   onSelect: (card: OracleCard, index: number) => void
-  /** Chooser = face the fan; guide = opposite side (card backs). */
-  viewSide?: SceneViewSide
+  onShakeSettle?: (card: OracleCard) => void
+  diceConfig?: DiceConfig | null
+  diceValues?: number[] | null
+  diceRollKey?: number
+  onDiceRoll?: () => void
+  /** Bump to play a scripted 8-ball shake for `eightBallAutoAnswer`. */
+  eightBallShakeKey?: number
+  eightBallAutoAnswer?: OracleCard | null
   /** When false, cards ignore pointer selection. */
   interactive?: boolean
-  /** TV behind the cards (faces the chooser / +Z). */
-  frontVideo?: HTMLVideoElement | null
-  /** Mirror the front TV (selfie). Off when showing a remote guest. */
-  frontMirror?: boolean
-  /** TV on the chooser side of the table (faces −Z / the guide). */
-  oppositeVideo?: HTMLVideoElement | null
-  oppositeMirror?: boolean
-  /** Speech bubble on the TV facing this viewer. */
-  speechBubble?: string | null
   /** Fired once sky assets + a few painted frames are ready. */
   onReady?: () => void
   /** Fired once cards finish animating back into the fan. */
@@ -37,24 +41,34 @@ type OracleSceneProps = {
 }
 
 export function OracleScene({
+  gameKind = 'cards',
   deck,
+  eightBallAnswers,
   phase,
   selectedIndex,
   selectedId = null,
+  selected = null,
   focusIndex,
   onFocusIndexChange,
   onSelect,
-  viewSide = 'chooser',
+  onShakeSettle,
+  diceConfig = null,
+  diceValues = null,
+  diceRollKey = 0,
+  onDiceRoll,
+  eightBallShakeKey = 0,
+  eightBallAutoAnswer = null,
   interactive = true,
-  frontVideo = null,
-  frontMirror = true,
-  oppositeVideo = null,
-  oppositeMirror = true,
-  speechBubble = null,
   onReady,
   onReshuffleComplete,
 }: OracleSceneProps) {
-  const cam = viewSide === 'guide' ? ([0, 1.35, -6.2] as const) : ([0, 1.35, 6.2] as const)
+  const cam =
+    gameKind === 'eightBall'
+      ? ([0, 5.4, 2.15] as const)
+      : gameKind === 'dice'
+        ? ([0, 2.8, 5.2] as const)
+        : ([0, 1.35, 6.2] as const)
+  const [orbitEnabled, setOrbitEnabled] = useState(true)
 
   return (
     <Canvas
@@ -81,43 +95,67 @@ export function OracleScene({
       {/* Tiny ambient only — key light comes from night.json's 4-spot rig */}
       <ambientLight intensity={0.08} color="#c8c0b0" />
 
-      {/* Only the TV facing this viewer — never the chassis of the one behind you. */}
-      {viewSide === 'chooser' && frontVideo ? (
-        <WebcamTv
-          video={frontVideo}
-          position={[0, 0, FRONT_TV_Z]}
-          rotation={[0.015, 0, 0]}
-          mirror={frontMirror}
-          speechBubble={speechBubble}
-        />
-      ) : null}
-
-      {viewSide === 'guide' && oppositeVideo ? (
-        <WebcamTv
-          video={oppositeVideo}
-          position={[0, 0, OPPOSITE_TV_Z]}
-          rotation={[0.015, Math.PI, 0]}
-          mirror={oppositeMirror}
-          speechBubble={speechBubble}
-        />
-      ) : null}
-
       <Suspense fallback={null}>
-        <CardFan
-          deck={deck}
-          phase={phase}
-          selectedIndex={selectedIndex}
-          selectedId={selectedId}
-          focusIndex={focusIndex}
-          onFocusIndexChange={onFocusIndexChange}
-          onSelect={onSelect}
-          interactive={interactive}
-          faceTowardViewer={viewSide === 'guide'}
-          onReshuffleComplete={onReshuffleComplete}
-        />
+        {gameKind === 'eightBall' ? (
+          <EightBall
+            answers={eightBallAnswers ?? deck}
+            phase={phase}
+            selected={selected}
+            interactive={interactive}
+            onShakeSettle={onShakeSettle ?? (() => {})}
+            onDraggingChange={(dragging) => setOrbitEnabled(!dragging)}
+            autoShakeKey={eightBallShakeKey}
+            autoAnswer={eightBallAutoAnswer}
+          />
+        ) : null}
+        {gameKind === 'dice' && diceConfig ? (
+          <DiceTable
+            config={diceConfig}
+            values={diceValues}
+            phase={phase}
+            rollKey={diceRollKey}
+            interactive={interactive}
+            onRoll={onDiceRoll}
+          />
+        ) : null}
+        {gameKind === 'hands' ? (
+          <HandTable
+            deck={deck}
+            phase={phase}
+            selectedIndex={selectedIndex}
+            focusIndex={focusIndex}
+            onFocusIndexChange={onFocusIndexChange}
+            onSelect={onSelect}
+            interactive={interactive}
+            onReshuffleComplete={onReshuffleComplete}
+          />
+        ) : null}
+        {gameKind === 'cards' ? (
+          <CardFan
+            deck={deck}
+            phase={phase}
+            selectedIndex={selectedIndex}
+            selectedId={selectedId}
+            focusIndex={focusIndex}
+            onFocusIndexChange={onFocusIndexChange}
+            onSelect={onSelect}
+            interactive={interactive}
+            onReshuffleComplete={onReshuffleComplete}
+          />
+        ) : null}
       </Suspense>
 
-      <SceneViewControls viewSide={viewSide} />
+      <SceneViewControls
+        viewSide="chooser"
+        preset={
+          gameKind === 'eightBall'
+            ? 'eightBall'
+            : gameKind === 'dice'
+              ? 'dice'
+              : 'table'
+        }
+        enabled={gameKind === 'eightBall' ? orbitEnabled : true}
+      />
     </Canvas>
   )
 }

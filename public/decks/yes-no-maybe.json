@@ -2,6 +2,7 @@
   "id": "yes-no-maybe",
   "name": "Yes No Maybe",
   "rules": {
+    "gameKind": "hands",
     "handSize": 3,
     "showReading": true,
     "maxPlayers": 2,
@@ -12,18 +13,21 @@
       "id": "ynm-yes",
       "name": "Yes",
       "faceKey": "ynm-yes",
+      "gesture": "thumbsUp",
       "interpretation": "YES! The short word with the long cape! Affirmation has entered the room and rearranged the furniture of Doubt into a victory parade! Practically: act on the yes within 24 hours—momentum is part of the magic."
     },
     {
       "id": "ynm-no",
       "name": "No",
       "faceKey": "ynm-no",
+      "gesture": "thumbsDown",
       "interpretation": "NO—clean, kind, and complete! A closed gate is still architecture, citizen! Practically: release the plan that needed a different answer, and name one better use for the energy you just freed."
     },
     {
       "id": "ynm-maybe",
       "name": "Maybe",
       "faceKey": "ynm-maybe",
+      "gesture": "soSo",
       "interpretation": "MAYBE is not a shrug—it is a cliffhanger with homework! Something still wants clarifying before Destiny prints the final draft! Practically: ask one sharper follow-up, gather one missing piece, then choose again."
     }
   ]

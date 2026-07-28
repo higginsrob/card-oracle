@@ -53,42 +53,66 @@ function drawOrnateBorder(
   }
 }
 
-export function createCardBackTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = FACE_W
-  canvas.height = FACE_H
-  const ctx = canvas.getContext('2d')!
-  const g = ctx.createLinearGradient(0, 0, FACE_W, FACE_H)
+function paintCardBack(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, w, h)
   g.addColorStop(0, '#3a2c20')
   g.addColorStop(0.5, '#2a2118')
   g.addColorStop(1, '#1f1812')
   ctx.fillStyle = g
-  ctx.fillRect(0, 0, FACE_W, FACE_H)
+  ctx.fillRect(0, 0, w, h)
 
-  drawOrnateBorder(ctx, FACE_W, FACE_H, '#b87333')
+  drawOrnateBorder(ctx, w, h, '#b87333')
 
   ctx.strokeStyle = 'rgba(184, 115, 51, 0.45)'
   ctx.lineWidth = 1
   for (let i = 0; i < 7; i++) {
     const t = (i + 1) / 8
     ctx.beginPath()
-    ctx.ellipse(FACE_W / 2, FACE_H / 2, 70 * t, 100 * t, 0, 0, Math.PI * 2)
+    ctx.ellipse(w / 2, h / 2, 70 * t, 100 * t, 0, 0, Math.PI * 2)
     ctx.stroke()
   }
 
   ctx.fillStyle = '#b87333'
   ctx.beginPath()
-  ctx.moveTo(FACE_W / 2, FACE_H / 2 - 28)
-  ctx.lineTo(FACE_W / 2 + 18, FACE_H / 2)
-  ctx.lineTo(FACE_W / 2, FACE_H / 2 + 28)
-  ctx.lineTo(FACE_W / 2 - 18, FACE_H / 2)
+  ctx.moveTo(w / 2, h / 2 - 28)
+  ctx.lineTo(w / 2 + 18, h / 2)
+  ctx.lineTo(w / 2, h / 2 + 28)
+  ctx.lineTo(w / 2 - 18, h / 2)
   ctx.closePath()
   ctx.fill()
 
   ctx.strokeStyle = 'rgba(212, 196, 168, 0.25)'
   ctx.stroke()
+}
 
+export function createCardBackTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = FACE_W
+  canvas.height = FACE_H
+  paintCardBack(canvas.getContext('2d')!, FACE_W, FACE_H)
   return finishTexture(canvas)
+}
+
+let sharedBackTexture: THREE.CanvasTexture | null = null
+
+function isTextureCanvasAlive(texture: THREE.CanvasTexture): boolean {
+  const image = texture.image
+  return image instanceof HTMLCanvasElement && image.width > 0 && image.height > 0
+}
+
+/** One shared back for the whole fan — survives Strict Mode effect re-runs. */
+export function getCardBackTexture(): THREE.CanvasTexture {
+  if (sharedBackTexture && isTextureCanvasAlive(sharedBackTexture)) {
+    return sharedBackTexture
+  }
+  sharedBackTexture = createCardBackTexture()
+  return sharedBackTexture
+}
+
+export function clearCardBackTexture(): void {
+  if (!sharedBackTexture) return
+  disposeFaceTexture(sharedBackTexture)
+  sharedBackTexture = null
 }
 
 const faceCache = new Map<string, THREE.CanvasTexture>()
@@ -123,6 +147,7 @@ export function clearCardFaceCache(): void {
     disposeFaceTexture(texture)
   }
   faceCache.clear()
+  clearCardBackTexture()
 }
 
 /** Keep only faces still in the current hand; dispose the rest. */

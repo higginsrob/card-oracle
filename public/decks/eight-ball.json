@@ -2,6 +2,7 @@
   "id": "eight-ball",
   "name": "8 Ball",
   "rules": {
+    "gameKind": "eightBall",
     "handSize": 12,
     "showReading": true,
     "maxPlayers": 2,

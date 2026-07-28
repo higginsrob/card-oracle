@@ -1,9 +1,13 @@
+import type { HandGesture } from './gestures'
+
 export type OracleCard = {
   id: string
   name: string
   /** Key used for procedural face art variation */
   faceKey: string
   interpretation: string
+  /** Optional pose for gameKind === 'hands'. */
+  gesture?: HandGesture
 }
 
 export function shuffleDeck<T>(items: T[], rng = Math.random): T[] {

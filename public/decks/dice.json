@@ -1,0 +1,20 @@
+{
+  "id": "dice",
+  "name": "Dice",
+  "rules": {
+    "gameKind": "dice",
+    "dice": { "sides": [6] },
+    "showReading": false,
+    "maxPlayers": 2,
+    "playMode": "hostOnly",
+    "handSize": 1
+  },
+  "cards": [
+    {
+      "id": "dice-placeholder",
+      "name": "Dice",
+      "faceKey": "dice",
+      "interpretation": ""
+    }
+  ]
+}

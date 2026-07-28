@@ -1,13 +1,20 @@
 import type { OracleCard } from './cards'
+import { isHandGesture, resolveHandGesture, type HandGesture } from './gestures'
 import { publicUrl } from './publicUrl'
 
 /**
- * Who may interact with the shared card table over WebRTC.
- * - hostOnly: peers are guides (view-only), classic oracle
- * - shared: all connected players act on one shared table (same team)
- * - multiplayer: up to maxPlayers are active players (1–4)
+ * Legacy pack field (ignored for play). Kept so older deck JSON still loads.
+ * - hostOnly / shared / multiplayer
  */
 export type PlayMode = 'hostOnly' | 'shared' | 'multiplayer'
+
+/** How the pack is presented in the scene. */
+export type GameKind = 'cards' | 'eightBall' | 'dice' | 'hands'
+
+export type DiceConfig = {
+  /** 1–5 entries; each value is that die’s side count (≥2). */
+  sides: number[]
+}
 
 /** Per-deck play behavior — oracle readings vs. pick-only games, etc. */
 export type DeckRules = {
@@ -18,10 +25,14 @@ export type DeckRules = {
    * When false, only the revealed card face is shown (plus a light draw-again control).
    */
   showReading: boolean
-  /** Max players on the WebRTC call including the host (1–4). */
+  /** Legacy max-players hint (ignored for play). */
   maxPlayers: number
-  /** Participation model for connected peers. */
+  /** Legacy participation model (ignored for play). */
   playMode: PlayMode
+  /** Presentation mode for the pack. */
+  gameKind: GameKind
+  /** Required when gameKind === 'dice'. */
+  dice?: DiceConfig
 }
 
 export type CardDeck = {
@@ -40,16 +51,23 @@ export type LoadedDeck = {
 
 export const DEFAULT_DECK_PATH = 'decks/oracle.json'
 
+export const DEFAULT_DICE_CONFIG: DiceConfig = {
+  sides: [6],
+}
+
 export const DEFAULT_DECK_RULES: DeckRules = {
   handSize: 24,
   showReading: true,
   maxPlayers: 2,
   playMode: 'hostOnly',
+  gameKind: 'cards',
 }
 
-export function peersCanPlay(playMode: PlayMode): boolean {
-  return playMode === 'shared' || playMode === 'multiplayer'
-}
+/** Dice count range for the table. */
+export const MIN_DICE = 1
+export const MAX_DICE = 6
+export const MIN_DIE_SIDES = 2
+export const MAX_DIE_SIDES = 100
 
 export class DeckLoadError extends Error {
   constructor(message: string) {
@@ -78,11 +96,15 @@ function parseCard(raw: unknown, index: number): OracleCard {
   }
   const interpretation =
     typeof card.interpretation === 'string' ? card.interpretation : ''
+  const gesture: HandGesture | undefined = isHandGesture(card.gesture)
+    ? card.gesture
+    : undefined
   return {
     id: card.id,
     name: card.name,
     faceKey: card.faceKey,
     interpretation,
+    ...(gesture ? { gesture } : {}),
   }
 }
 
@@ -96,6 +118,46 @@ function parsePlayMode(value: unknown): PlayMode | null {
     return value
   }
   return null
+}
+
+function parseGameKind(value: unknown): GameKind | null {
+  if (
+    value === 'cards' ||
+    value === 'eightBall' ||
+    value === 'dice' ||
+    value === 'hands'
+  ) {
+    return value
+  }
+  return null
+}
+
+export function clampDiceConfig(config: DiceConfig): DiceConfig {
+  const raw = config.sides
+    .slice(0, MAX_DICE)
+    .map((n) => {
+      const v = Math.floor(Number(n))
+      if (!Number.isFinite(v)) return 6
+      return Math.min(MAX_DIE_SIDES, Math.max(MIN_DIE_SIDES, v))
+    })
+  if (raw.length === 0) return { sides: [...DEFAULT_DICE_CONFIG.sides] }
+  const count = Math.min(MAX_DICE, Math.max(MIN_DICE, raw.length))
+  // All dice share one face count — take the first entry as the template.
+  const sidesEach = raw[0] ?? 6
+  return { sides: Array.from({ length: count }, () => sidesEach) }
+}
+
+function parseDiceConfig(raw: unknown): DiceConfig | null {
+  if (!raw || typeof raw !== 'object') return null
+  const data = raw as Record<string, unknown>
+  if (!Array.isArray(data.sides) || data.sides.length === 0) return null
+  const sides: number[] = []
+  for (const entry of data.sides) {
+    const n = parsePositiveInt(entry)
+    if (n == null) return null
+    sides.push(n)
+  }
+  return clampDiceConfig({ sides })
 }
 
 /** Merge `rules` with legacy top-level fields; fill defaults. */
@@ -124,7 +186,24 @@ export function parseDeckRules(data: Record<string, unknown>): DeckRules {
     parsePlayMode(data.playMode) ??
     DEFAULT_DECK_RULES.playMode
 
-  return { handSize, showReading, maxPlayers, playMode }
+  const gameKind =
+    parseGameKind(rulesRaw.gameKind) ??
+    parseGameKind(data.gameKind) ??
+    DEFAULT_DECK_RULES.gameKind
+
+  const dice =
+    parseDiceConfig(rulesRaw.dice) ??
+    parseDiceConfig(data.dice) ??
+    (gameKind === 'dice' ? DEFAULT_DICE_CONFIG : undefined)
+
+  return {
+    handSize,
+    showReading,
+    maxPlayers,
+    playMode,
+    gameKind,
+    ...(dice ? { dice } : {}),
+  }
 }
 
 export function validateDeck(raw: unknown): CardDeck {
@@ -145,6 +224,18 @@ export function validateDeck(raw: unknown): CardDeck {
   const rules = parseDeckRules(data)
   if (rules.handSize < 1) {
     throw new DeckLoadError('Deck rules.handSize must be a positive number.')
+  }
+  if (rules.gameKind === 'dice' && !rules.dice) {
+    throw new DeckLoadError('Dice packs need rules.dice with a sides array.')
+  }
+  if (rules.gameKind === 'hands') {
+    for (const card of cards) {
+      if (!resolveHandGesture(card)) {
+        throw new DeckLoadError(
+          `Hands pack card "${card.id}" needs a valid gesture (thumbsUp, thumbsDown, soSo, rock, paper, scissors).`,
+        )
+      }
+    }
   }
   return {
     id: data.id,
@@ -174,7 +265,7 @@ export function resolveDeckUrl(search = window.location.search): string {
   return url.toString()
 }
 
-/** Current ?deck= absolute URL, if any (for invite link preservation). */
+/** Current ?deck= absolute URL, if any. */
 export function readDeckParamFromUrl(search = window.location.search): string | null {
   const raw = new URLSearchParams(search).get('deck')?.trim()
   if (!raw) return null

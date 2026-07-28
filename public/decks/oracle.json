@@ -1,6 +1,6 @@
 {
   "id": "oracle",
-  "name": "Card Oracle",
+  "name": "Hero Oracle",
   "rules": {
     "handSize": 24,
     "showReading": true,

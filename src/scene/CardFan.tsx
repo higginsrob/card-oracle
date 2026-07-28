@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { OracleCard } from '../data/cards'
 import { playFlip, playTap, unlockAudio } from '../audio/sounds'
-import { createCardBackTexture } from '../textures/cardTextures'
+import { getCardBackTexture } from '../textures/cardTextures'
 import { CardMesh } from './CardMesh'
 import type { Phase } from './types'
 
@@ -43,18 +43,9 @@ export function CardFan({
   faceTowardViewer = false,
   onReshuffleComplete,
 }: CardFanProps) {
-  const backMap = useMemo(() => createCardBackTexture(), [])
-
-  useEffect(() => {
-    return () => {
-      backMap.dispose()
-      const image = backMap.image
-      if (image instanceof HTMLCanvasElement) {
-        image.width = 0
-        image.height = 0
-      }
-    }
-  }, [backMap])
+  // Module singleton — do not dispose here. React Strict Mode's effect cleanup
+  // would wipe the canvas while useMemo still handed out the dead texture.
+  const backMap = getCardBackTexture()
 
   const scroll = useRef(focusIndex)
   const targetScroll = useRef(focusIndex)

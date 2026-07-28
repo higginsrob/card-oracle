@@ -1,0 +1,133 @@
+{
+  "id": "mean-eight-ball",
+  "name": "Mean 8 Ball",
+  "rules": {
+    "gameKind": "eightBall",
+    "handSize": 12,
+    "showReading": true,
+    "maxPlayers": 2,
+    "playMode": "hostOnly"
+  },
+  "cards": [
+    {
+      "id": "meb-01",
+      "name": "Ugh. Fine. Yes.",
+      "faceKey": "mean-eb-ugh-yes",
+      "interpretation": "YES—but I am filing a formal complaint with Destiny’s HR department. I said yes. I hate that I said yes. Practically: take the win before I change my mind out of spite."
+    },
+    {
+      "id": "meb-02",
+      "name": "Yes, you menace",
+      "faceKey": "mean-eb-yes-menace",
+      "interpretation": "Yes. There. Happy? I’m smiling with my mouth and scowling with my soul. Practically: go do the thing, and don’t text me a victory lap."
+    },
+    {
+      "id": "meb-03",
+      "name": "Yes… I’m annoyed",
+      "faceKey": "mean-eb-yes-annoyed",
+      "interpretation": "It’s a yes, and I’m personally offended by how correct you are. Practically: move quick—my jealousy has a short half-life and a long memory."
+    },
+    {
+      "id": "meb-04",
+      "name": "Absolutely not",
+      "faceKey": "mean-eb-absolutely-not",
+      "interpretation": "No. Not cute-no. Not maybe-later-no. Absolute, museum-quality NO. Practically: close the tab on that plan and open one titled Better Ideas."
+    },
+    {
+      "id": "meb-05",
+      "name": "Don't even",
+      "faceKey": "mean-eb-dont-even",
+      "interpretation": "Don’t even start. I saw the pitch forming in your eyebrows. Practically: abort mission, hydrate, and pretend you never asked."
+    },
+    {
+      "id": "meb-06",
+      "name": "Lol. No.",
+      "faceKey": "mean-eb-lol-no",
+      "interpretation": "I laughed. Then I said no. The laugh was free; the no is final. Practically: choose the option that doesn’t require me to roast you again."
+    },
+    {
+      "id": "meb-07",
+      "name": "Ask someone else",
+      "faceKey": "mean-eb-ask-else",
+      "interpretation": "I’m off the clock and emotionally unavailable. Practically: bounce the question to a human who likes you more than I currently do."
+    },
+    {
+      "id": "meb-08",
+      "name": "Not in this lifetime",
+      "faceKey": "mean-eb-not-lifetime",
+      "interpretation": "Not now, not later, not in a reboot sequel. Practically: put the idea in a drawer labeled Fossil Exhibit and walk away whistling."
+    },
+    {
+      "id": "meb-09",
+      "name": "Girl, sit down",
+      "faceKey": "mean-eb-sit-down",
+      "interpretation": "Sit. Sip water. Rethink everything. Practically: delay the leap until your plan can survive a mean little orb’s side-eye."
+    },
+    {
+      "id": "meb-10",
+      "name": "That's adorable",
+      "faceKey": "mean-eb-adorable",
+      "interpretation": "Adorable like a toddler explaining taxes. Still a no. Practically: keep the charm, ditch the plan, try again with adult supervision."
+    },
+    {
+      "id": "meb-11",
+      "name": "I'm begging you: no",
+      "faceKey": "mean-eb-begging",
+      "interpretation": "Please. For both of us. Especially me. Practically: treat this as a kindness—no is saving you an embarrassing montage."
+    },
+    {
+      "id": "meb-12",
+      "name": "Try again, clown",
+      "faceKey": "mean-eb-clown",
+      "interpretation": "The answer is foggy because your question is wearing oversized shoes. Practically: ask sharper, less circus, then shake me again."
+    },
+    {
+      "id": "meb-13",
+      "name": "Outlook: messy",
+      "faceKey": "mean-eb-messy",
+      "interpretation": "Not a clean yes, not a clean no—just glitter and regret. Practically: gather one more fact before you make this everyone’s problem."
+    },
+    {
+      "id": "meb-14",
+      "name": "My sources say ew",
+      "faceKey": "mean-eb-ew",
+      "interpretation": "I checked the whispers. They said ew. Practically: if even the gossip network recoils, pick a different quest."
+    },
+    {
+      "id": "meb-15",
+      "name": "Hard pass",
+      "faceKey": "mean-eb-hard-pass",
+      "interpretation": "Passed so hard it left skid marks on fate’s hallway. Practically: redirect your energy to literally almost anything else."
+    },
+    {
+      "id": "meb-16",
+      "name": "Sleep on it forever",
+      "faceKey": "mean-eb-sleep-forever",
+      "interpretation": "Not “sleep on it.” Sleep on it until the heat death of the universe. Practically: table this so hard it becomes furniture."
+    },
+    {
+      "id": "meb-17",
+      "name": "You already know",
+      "faceKey": "mean-eb-you-know",
+      "interpretation": "Don’t shake me for courage you refuse to use. Practically: do the thing you already decided—or admit you’re stalling."
+    },
+    {
+      "id": "meb-18",
+      "name": "Why would you",
+      "faceKey": "mean-eb-why",
+      "interpretation": "I’m less answering and more concerned. Practically: if the question starts with “should I,” and ends in chaos, choose peace."
+    },
+    {
+      "id": "meb-19",
+      "name": "No, and also no",
+      "faceKey": "mean-eb-no-and-no",
+      "interpretation": "I brought a spare no in case the first one bounced. Practically: dual-wield rejection and go do something kinder to yourself."
+    },
+    {
+      "id": "meb-20",
+      "name": "Jealous… but yes",
+      "faceKey": "mean-eb-jealous-yes",
+      "interpretation": "Yes—and I’m greener than a smoothie about it. Don’t gloat. Practically: take the yes, keep the victory quiet, and buy me a nicer shelf."
+    }
+  ]
+}

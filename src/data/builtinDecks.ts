@@ -1,3 +1,4 @@
+import type { GameKind } from './loadDeck'
 import { publicAbsoluteUrl, publicUrl } from './publicUrl'
 
 /** Built-in decks shipped under /public/decks/ */
@@ -8,22 +9,17 @@ export type BuiltinDeckMeta = {
   path: string
   cardCount: number
   blurb: string
+  gameKind: GameKind
 }
 
 export const BUILTIN_DECKS: BuiltinDeckMeta[] = [
   {
     id: 'oracle',
-    name: 'Card Oracle',
+    name: 'Hero Oracle',
     path: 'decks/oracle.json',
     cardCount: 78,
-    blurb: '78 Hero-voiced fate cards · host + guide',
-  },
-  {
-    id: 'eight-ball',
-    name: '8 Ball',
-    path: 'decks/eight-ball.json',
-    cardCount: 20,
-    blurb: 'Classic Magic 8-Ball answers · host + guide',
+    blurb: '78 Hero-voiced fate cards',
+    gameKind: 'cards',
   },
   {
     id: 'sunshine-oracle',
@@ -31,20 +27,55 @@ export const BUILTIN_DECKS: BuiltinDeckMeta[] = [
     path: 'decks/sunshine-oracle.json',
     cardCount: 24,
     blurb: 'Ridiculously positive fortunes · always good news',
+    gameKind: 'cards',
+  },
+  {
+    id: 'eight-ball',
+    name: '8 Ball',
+    path: 'decks/eight-ball.json',
+    cardCount: 20,
+    blurb: 'Shake the orb · classic answers',
+    gameKind: 'eightBall',
+  },
+  {
+    id: 'mean-eight-ball',
+    name: 'Mean 8 Ball',
+    path: 'decks/mean-eight-ball.json',
+    cardCount: 20,
+    blurb: 'Shake the orb · jealous, bitchy, funny',
+    gameKind: 'eightBall',
   },
   {
     id: 'yes-no-maybe',
     name: 'Yes No Maybe',
     path: 'decks/yes-no-maybe.json',
     cardCount: 3,
-    blurb: 'Three-way verdict · shared table',
+    blurb: 'Throw a gesture · yes, no, or maybe',
+    gameKind: 'hands',
   },
   {
     id: 'rps',
     name: 'Rock Paper Scissors',
     path: 'decks/rps.json',
     cardCount: 3,
-    blurb: 'Classic three-way showdown · multiplayer',
+    blurb: 'Throw a gesture · rock, paper, or scissors',
+    gameKind: 'hands',
+  },
+  {
+    id: 'dice',
+    name: 'Dice',
+    path: 'decks/dice.json',
+    cardCount: 0,
+    blurb: 'Roll 1–6 dice · shared sides',
+    gameKind: 'dice',
+  },
+  {
+    id: 'lotto-match-5',
+    name: 'Lotto Match 5',
+    path: 'decks/lotto-match-5.json',
+    cardCount: 0,
+    blurb: 'Five d50s · pick your lucky five',
+    gameKind: 'dice',
   },
 ]
 

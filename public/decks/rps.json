@@ -2,6 +2,7 @@
   "id": "rps",
   "name": "Rock Paper Scissors",
   "rules": {
+    "gameKind": "hands",
     "handSize": 3,
     "showReading": false,
     "maxPlayers": 2,
@@ -12,18 +13,21 @@
       "id": "rock",
       "name": "Rock",
       "faceKey": "rps-rock",
+      "gesture": "rock",
       "interpretation": "SPOON! You have chosen the ancient boulder of DESTINY—the fist that says I AM HERE and the ground agrees! Rock does not apologize for being solid! It crushes scissors with cheerful geological CONFIDENCE and laughs when paper tries to smother it… wait—paper wins that one. Practically: pick the blunt, honest move. No fancy angles. Just SHOW UP like a hero-sized pebble with PURPOSE!"
     },
     {
       "id": "paper",
       "name": "Paper",
       "faceKey": "rps-paper",
+      "gesture": "paper",
       "interpretation": "Behold the FLAT CHAMPION of mild-mannered TRIUMPH! Paper looks harmless—then gently covers Rock like a bedtime story that wins the war! Softness is a STRATEGY, citizen! Scissors may snip you later, but today you wrap the hard thing in possibility! Practically: choose the covering move—document it, name it, lay it gently atop the obstacle until the obstacle says UNCLE!"
     },
     {
       "id": "scissors",
       "name": "Scissors",
       "faceKey": "rps-scissors",
+      "gesture": "scissors",
       "interpretation": "SNIP! Two blades in alliance—precision with a smile! Scissors cut paper into confetti of JUSTICE and tip-toe carefully around Rock (wise blades respect geology)! You are the tool of CLEAN DECISIONS: open, close, decide! Practically: make the cut you have been postponing. Separate what serves from what merely clutters the cape closet of your life!"
     }
   ]
